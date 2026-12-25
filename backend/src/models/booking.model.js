@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const bookingSchema = new mongoose.Schema(
@@ -5,7 +6,8 @@ const bookingSchema = new mongoose.Schema(
         bookingId: {
             type: String,
             required: true,
-            unique: true
+            unique: true,
+            trim: true
         },
 
         user: {
@@ -23,30 +25,50 @@ const bookingSchema = new mongoose.Schema(
         quantity: {
             type: Number,
             required: true,
-            min: 1
+            min: 1,
+            validate: {
+                validator: Number.isInteger,
+                message: "Quantity must be an integer"
+            }
         },
 
+        // Ticket price at the time of booking (in paise)
         unitPrice: {
             type: Number,
             required: true,
             min: 0
         },
 
+        // Quantity * unitPrice (in paise)
         totalAmount: {
             type: Number,
             required: true,
             min: 0
         },
 
+        // Discount applied (in paise)
         discountAmount: {
             type: Number,
             default: 0,
             min: 0
         },
 
+        // Amount payable after discount (in paise)
+        finalAmount: {
+            type: Number,
+            required: true,
+            min: 0
+        },
+
         coupon: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Coupon",
+            default: null
+        },
+
+        payment: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Payment",
             default: null
         },
 
@@ -61,6 +83,7 @@ const bookingSchema = new mongoose.Schema(
             default: "pending"
         },
 
+        // Expiration time for pending bookings
         expiresAt: {
             type: Date,
             default: null
@@ -68,7 +91,13 @@ const bookingSchema = new mongoose.Schema(
 
         cancellationReason: {
             type: String,
-            default: ""
+            default: "",
+            trim: true
+        },
+
+        cancelledAt: {
+            type: Date,
+            default: null
         },
 
         confirmedAt: {
@@ -81,8 +110,23 @@ const bookingSchema = new mongoose.Schema(
     }
 );
 
-bookingSchema.index({ user: 1, createdAt: -1 });
-bookingSchema.index({ event: 1, status: 1 });
+// User booking history
+bookingSchema.index({
+    user: 1,
+    createdAt: -1
+});
+
+// Event booking lookup
+bookingSchema.index({
+    event: 1,
+    status: 1
+});
+
+// Pending booking expiration lookup
+bookingSchema.index({
+    status: 1,
+    expiresAt: 1
+});
 
 const Booking = mongoose.model("Booking", bookingSchema);
 
