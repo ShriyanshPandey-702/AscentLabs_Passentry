@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // Create booking validation
-export const createBookingSchema = z.object({
+const createBookingSchema = z.object({
     eventId: z
         .string()
         .trim()
@@ -18,7 +18,7 @@ export const createBookingSchema = z.object({
 });
 
 // Cancel booking validation
-export const cancelBookingSchema = z.object({
+const cancelBookingSchema = z.object({
     cancellationReason: z
         .string()
         .trim()
@@ -26,3 +26,8 @@ export const cancelBookingSchema = z.object({
         .optional()
         .default("")
 });
+
+export {
+    createBookingSchema,
+    cancelBookingSchema
+}

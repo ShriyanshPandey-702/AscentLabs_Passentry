@@ -152,10 +152,6 @@ const getUserBookingsService = async (
         throw new ApiError(400, "Invalid booking status");
     }
 
-    if (eventId && !mongoose.Types.ObjectId.isValid(eventId)) {
-        throw new ApiError(400, "Invalid event ID");
-    }
-
     const { bookings, totalBookings } = await getUserBookings(
         userId,
         { page, limit, status }
@@ -359,10 +355,6 @@ const getAllBookingsService = async (query = {}) => {
         throw new ApiError(400, "Invalid booking status");
     }
 
-    if (eventId && !mongoose.Types.ObjectId.isValid(eventId)) {
-        throw new ApiError(400, "Invalid event ID");
-    }
-
     const { bookings, totalBookings } = await getAllBookings({
         page,
         limit,
@@ -409,10 +401,6 @@ const getEventBookingsService = async (
 
     if (status && !validStatuses.includes(status)) {
         throw new ApiError(400, "Invalid booking status");
-    }
-
-    if (eventId && !mongoose.Types.ObjectId.isValid(eventId)) {
-        throw new ApiError(400, "Invalid event ID");
     }
 
     const { bookings, totalBookings } = await getEventBookings(
