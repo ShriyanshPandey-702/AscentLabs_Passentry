@@ -5,6 +5,7 @@ import ApiError from "../utils/ApiError.js";
 import Booking from "../models/booking.model.js";
 import {
     createPayment,
+    findPaymentById,
     findPaymentByOrderId,
     findPendingPaymentByBookingId,
     updatePaymentStatus
@@ -143,6 +144,159 @@ const verifyRazorpaySignature = (
 };
 
 
+// Shared function to finalize a captured Razorpay payment.
+// Used by both Checkout verification and Razorpay webhooks.
+const finalizeCapturedPaymentService = async (
+    paymentRecord,
+    razorpayPayment
+) => {
+    if (razorpayPayment.status !== "captured") {
+        throw new ApiError(400, "Payment has not been captured");
+    }
+
+    if (
+        razorpayPayment.order_id !== paymentRecord.razorpayOrderId ||
+        razorpayPayment.amount !== paymentRecord.amount ||
+        razorpayPayment.currency !== paymentRecord.currency
+    ) {
+        throw new ApiError(400, "Payment details do not match our records");
+    }
+
+    const session = await mongoose.startSession();
+
+    let result;
+
+    try {
+        await session.withTransaction(async () => {
+
+            // Always read the latest payment state inside the transaction.
+            const currentPayment = await findPaymentById(
+                paymentRecord._id,
+                session
+            );
+
+            if (!currentPayment) {
+                throw new ApiError(404, "Payment record not found");
+            }
+
+            // Find the booking belonging to this payment's user.
+            const booking = await Booking.findOne({
+                _id: currentPayment.booking,
+                user: currentPayment.user
+            }).session(session);
+
+            if (!booking) {
+                throw new ApiError(404, "Booking not found");
+            }
+
+            // Handle an already completed payment and booking.
+            if (
+                currentPayment.status === "captured" &&
+                booking.status === "confirmed"
+            ) {
+                result = {
+                    success: true,
+                    status: "captured",
+                    bookingStatus: "confirmed",
+                    bookingId: booking.bookingId,
+                    message: "Payment already verified"
+                };
+
+                return;
+            }
+
+            // Only pending or authorized payments can become captured.
+            if (
+                currentPayment.status !== "pending" &&
+                currentPayment.status !== "authorized" &&
+                currentPayment.status !== "captured"
+            ) {
+                throw new ApiError(
+                    409,
+                    "Payment is not in a valid state for confirmation"
+                );
+            }
+
+            // Transition payment to captured if it has not already happened.
+            if (currentPayment.status !== "captured") {
+                const updatedPayment = await updatePaymentStatus(
+                    currentPayment._id,
+                    currentPayment.status,
+                    {
+                        status: "captured",
+                        razorpayPaymentId: razorpayPayment.id,
+                        paymentMethod: razorpayPayment.method || null,
+                        verifiedAt: new Date()
+                    },
+                    session
+                );
+
+                if (!updatedPayment) {
+                    throw new ApiError(
+                        409,
+                        "Payment status changed. Please retry processing."
+                    );
+                }
+            }
+
+            // Check whether booking can still be confirmed.
+            const bookingIsValid =
+                booking.status === "pending" &&
+                booking.expiresAt &&
+                booking.expiresAt > new Date();
+
+            if (!bookingIsValid) {
+                result = {
+                    success: false,
+                    status: "captured",
+                    bookingStatus: booking.status,
+                    bookingId: booking.bookingId,
+                    requiresRefund: true,
+                    message:
+                        "Payment captured, but booking is no longer available. Refund reconciliation is required."
+                };
+
+                return;
+            }
+
+            // Confirm booking atomically.
+            const updatedBooking = await updateBookingStatus(
+                booking.bookingId,
+                "pending",
+                {
+                    status: "confirmed",
+                    payment: currentPayment._id,
+                    confirmedAt: new Date(),
+                    expiresAt: null
+                },
+                session
+            );
+
+            if (!updatedBooking) {
+                throw new ApiError(
+                    409,
+                    "Booking status changed. Payment requires reconciliation."
+                );
+            }
+
+            result = {
+                success: true,
+                status: "captured",
+                bookingStatus: "confirmed",
+                bookingId: booking.bookingId,
+                message:
+                    "Payment captured and booking confirmed successfully"
+            };
+        });
+
+        return result;
+
+    } finally {
+        await session.endSession();
+    }
+};
+
+
 // Verify Razorpay payment
 const verifyPaymentService = async (
     paymentData,
@@ -264,141 +418,16 @@ const verifyPaymentService = async (
         );
     }
 
-    // 11. Update payment and booking atomically
-    const session = await mongoose.startSession();
-
-    let result;
-
-    try {
-        await session.withTransaction(async () => {
-
-            // Find booking belonging to this user
-            const booking = await Booking.findOne({
-                _id: existingPayment.booking,
-                user: userId
-            }).session(session);
-
-            if (!booking) {
-                throw new ApiError(404, "Booking not found");
-            }
-
-            // Handle duplicate verification
-            if (
-                existingPayment.status === "captured" &&
-                booking.status === "confirmed"
-            ) {
-                result = {
-                    success: true,
-                    status: "captured",
-                    bookingStatus: "confirmed",
-                    message: "Payment already verified"
-                };
-
-                return;
-            }
-
-            // Update payment status
-            let updatedPayment = null;
-
-            if (existingPayment.status === "pending") {
-                updatedPayment = await updatePaymentStatus(
-                    existingPayment._id,
-                    "pending",
-                    {
-                        status: "captured",
-                        razorpayPaymentId: razorpay_payment_id,
-                        paymentMethod: razorpayPayment.method || null,
-                        verifiedAt: new Date()
-                    },
-                    session
-                );
-            } else if (existingPayment.status === "authorized") {
-                updatedPayment = await updatePaymentStatus(
-                    existingPayment._id,
-                    "authorized",
-                    {
-                        status: "captured",
-                        razorpayPaymentId: razorpay_payment_id,
-                        paymentMethod: razorpayPayment.method || null,
-                        verifiedAt: new Date()
-                    },
-                    session
-                );
-            } else if (existingPayment.status !== "captured") {
-                throw new ApiError(
-                    409,
-                    "Payment is not in a valid state for confirmation"
-                );
-            }
-
-            if (
-                existingPayment.status !== "captured" &&
-                !updatedPayment
-            ) {
-                throw new ApiError(
-                    409,
-                    "Payment status has changed. Please retry verification."
-                );
-            }
-
-            // Check whether booking can still be confirmed
-            const bookingIsValid =
-                booking.status === "pending" &&
-                booking.expiresAt &&
-                booking.expiresAt > new Date();
-
-            if (!bookingIsValid) {
-                // Payment is captured, but booking cannot be confirmed.
-                // This requires refund/reconciliation handling.
-                result = {
-                    success: false,
-                    status: "captured",
-                    bookingStatus: booking.status,
-                    requiresRefund: true,
-                    message: "Payment captured, but booking is no longer available. Refund reconciliation is required."
-                };
-
-                return;
-            }
-
-            // Confirm booking
-            const updatedBooking = await updateBookingStatus(
-                booking.bookingId,
-                "pending",
-                {
-                    status: "confirmed",
-                    payment: existingPayment._id,
-                    confirmedAt: new Date(),
-                    expiresAt: null
-                },
-                session
-            );
-
-            if (!updatedBooking) {
-                throw new ApiError(
-                    409,
-                    "Booking status changed. Payment requires reconciliation."
-                );
-            }
-
-            result = {
-                success: true,
-                status: "captured",
-                bookingStatus: "confirmed",
-                bookingId: booking.bookingId,
-                message: "Payment verified and booking confirmed successfully"
-            };
-        });
-
-        return result;
-
-    } finally {
-        await session.endSession();
-    }
+    // 11. Finalize captured payment using shared logic
+    return await finalizeCapturedPaymentService(
+        existingPayment,
+        razorpayPayment
+    );
 };
 
 
 export {
     createPaymentOrderService,
-    verifyPaymentService
+    verifyPaymentService,
+    finalizeCapturedPaymentService
 };

@@ -12,13 +12,37 @@ import paymentRoutes from "./routes/payment.routes.js";
 const app = express();
 
 app.use(helmet());
+
 app.use(cors({
     origin: process.env.FRONTEND_URL,
     credentials: true
 }));
+
+// Razorpay Webhook: Preserve the original request body as a Buffer
+app.use(
+    "/api/v1/payment/webhook",
+    express.raw({
+        type: "application/json",
+        limit: "1mb"
+    })
+);
+
+// Normal JSON parsing for all other API requests
 app.use(express.json({ limit: "16kb" }));
 app.use(express.urlencoded({ extended: true, limit: "16kb" }));
 app.use(express.static("public"));
+app.use(
+    "/testing/razorpay-checkout",
+    (req, res, next) => {
+        res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+        res.setHeader(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' https://checkout.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; connect-src 'self' https://lumberjack.razorpay.com https://api.razorpay.com; img-src 'self' data: https://*.razorpay.com; style-src 'self' 'unsafe-inline';"
+        );
+        next();
+    },
+    express.static("testing/razorpay-checkout")
+);
 app.use(cookieParser());
 
 
