@@ -15,6 +15,11 @@ const findUserById = async (userId) => {
     return await User.findById(userId);
 };
 
+// Find user by ID with password hash
+const findUserByIdWithPassword = async (userId) => {
+    return await User.findById(userId).select("+password");
+};
+
 // Find user by email verification token
 const findUserByVerificationToken = async (hashedToken) => {
     return await User.findOne({
@@ -67,7 +72,7 @@ const updateUserPassword = async (userId, hashedPassword) => {
 const updateUser = async (userId, updateData) => {
     return await User.findByIdAndUpdate(
         userId,
-        updateData,
+        { $set: updateData },
         {
             new: true,
             runValidators: true
@@ -80,6 +85,7 @@ export {
     createUser,
     findUserByEmail,
     findUserById,
+    findUserByIdWithPassword,
     findUserByVerificationToken,
     findUserByResetToken,
     verifyUserEmail,

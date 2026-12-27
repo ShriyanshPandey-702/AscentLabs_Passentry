@@ -199,7 +199,7 @@ export default function PublicHeader() {
                         </div>
                       </div>
                       <Link
-                        to="/account"
+                        to={user.role === "admin" ? "/admin/settings" : "/account"}
                         onClick={() => setProfileOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#1D1D1F] hover:bg-[#F5F5F7]"
                       >

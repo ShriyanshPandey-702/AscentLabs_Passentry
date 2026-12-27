@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Calendar, PlusCircle, Ticket, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, Calendar, PlusCircle, Ticket, Settings, LogOut, Menu, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import PassEntryLogo from "../ui/PassEntryLogo.jsx";
 
@@ -38,6 +38,10 @@ export default function AdminLayout({ title, subtitle, actions, children }) {
       <NavLink to="/admin/bookings" onClick={() => setDrawerOpen(false)} className={linkClass}>
         <Ticket className="h-4 w-4" />
         Manage Bookings
+      </NavLink>
+      <NavLink to="/admin/settings" onClick={() => setDrawerOpen(false)} className={linkClass}>
+        <Settings className="h-4 w-4" />
+        Profile &amp; Settings
       </NavLink>
     </nav>
   );
