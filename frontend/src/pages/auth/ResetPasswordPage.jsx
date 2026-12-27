@@ -40,7 +40,7 @@ export default function ResetPasswordPage() {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label htmlFor="rp-password" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">New password</label>
+            <label htmlFor="rp-password" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">New password <span className="text-[#D70015]" aria-hidden="true">*</span></label>
             <input
               id="rp-password"
               type="password"

@@ -1,8 +1,9 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { Search, X, Calendar } from "lucide-react";
+import { Search, X, Calendar, LayoutGrid, Columns3 } from "lucide-react";
 import { eventService } from "../../services/event.service.js";
 import EventCard from "../../components/events/EventCard.jsx";
+import EventCarouselRow from "../../components/events/EventCarouselRow.jsx";
 import Button from "../../components/ui/Button.jsx";
 import { EventCardSkeleton } from "../../components/ui/Skeleton.jsx";
 import EmptyState from "../../components/ui/EmptyState.jsx";
@@ -18,6 +19,7 @@ export default function ExploreEventsPage() {
 
   const [searchInput, setSearchInput] = useState(searchParams.get("search") || "");
   const [cityInput, setCityInput] = useState(searchParams.get("city") || "");
+  const [viewMode, setViewMode] = useState("grid"); // "grid" | "scroll"
   const category = categoryParam ? decodeURIComponent(categoryParam) : searchParams.get("category") || "";
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
 
@@ -37,8 +39,8 @@ export default function ExploreEventsPage() {
     setError("");
     try {
       const res = await eventService.getPublicEvents({
-        page,
-        limit: 9,
+        page: viewMode === "scroll" ? 1 : page,
+        limit: viewMode === "scroll" ? 30 : 9,
         search: searchParams.get("search") || undefined,
         city: searchParams.get("city") || undefined,
         category: category || undefined,
@@ -51,7 +53,16 @@ export default function ExploreEventsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, searchParams, category]);
+  }, [page, searchParams, category, viewMode]);
+
+  const scrollRows = useMemo(() => {
+    const chunkSize = 6;
+    const rows = [];
+    for (let i = 0; i < events.length; i += chunkSize) {
+      rows.push(events.slice(i, i + chunkSize));
+    }
+    return rows;
+  }, [events]);
 
   useEffect(() => {
     loadEvents();
@@ -101,13 +112,45 @@ export default function ExploreEventsPage() {
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <AppleReveal className="mb-8">
-        <h1 className="text-[32px] sm:text-[44px] font-bold text-[#1D1D1F] tracking-[-0.03em]">
-          Explore events.
-        </h1>
-        <p className="mt-1.5 text-sm sm:text-base text-[#6E6E73]">
-          {loading ? "Searching published events..." : `${totalEvents} published event${totalEvents === 1 ? "" : "s"} available`}
-        </p>
+      <AppleReveal className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[32px] sm:text-[44px] font-bold text-[#1D1D1F] tracking-[-0.03em]">
+            Explore events.
+          </h1>
+          <p className="mt-1.5 text-sm sm:text-base text-[#6E6E73]">
+            {loading ? "Searching published events..." : `${totalEvents} published event${totalEvents === 1 ? "" : "s"} available`}
+          </p>
+        </div>
+
+        {/* View switcher: Normal Grid vs Apple-style horizontal scroll rows */}
+        <div className="inline-flex items-center rounded-full bg-white border border-black/10 p-1 shadow-xs self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            aria-pressed={viewMode === "grid"}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+              viewMode === "grid"
+                ? "bg-[#1D1D1F] text-white"
+                : "text-[#6E6E73] hover:text-[#1D1D1F]"
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Grid
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("scroll")}
+            aria-pressed={viewMode === "scroll"}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+              viewMode === "scroll"
+                ? "bg-[#1D1D1F] text-white"
+                : "text-[#6E6E73] hover:text-[#1D1D1F]"
+            }`}
+          >
+            <Columns3 className="h-3.5 w-3.5" />
+            Scroll
+          </button>
+        </div>
       </AppleReveal>
 
       {/* Filters */}
@@ -199,6 +242,21 @@ export default function ExploreEventsPage() {
           title="No events found"
           description="Try changing your city, keyword, or category filters."
         />
+      ) : viewMode === "scroll" ? (
+        <div className="space-y-12">
+          {scrollRows.map((rowEvents, rowIdx) => (
+            <AppleReveal key={`scroll-row-${rowIdx}`} delay={rowIdx * 0.05}>
+              <div className="space-y-3">
+                {scrollRows.length > 1 && (
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#86868B]">
+                    More events · Row {rowIdx + 1}
+                  </p>
+                )}
+                <EventCarouselRow events={rowEvents} rowIndex={rowIdx} />
+              </div>
+            </AppleReveal>
+          ))}
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">

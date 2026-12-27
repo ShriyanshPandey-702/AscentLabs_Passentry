@@ -79,6 +79,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [slideIndex, setSlideIndex] = useState(0);
+  // Mobile tap cycle: 0 = black center pass, 1 = left sage pass, 2 = right coral pass
+  const [activePass, setActivePass] = useState(0);
 
   useEffect(() => {
     if (reduced || HERO_IMAGES.length <= 1) return;
@@ -119,7 +121,7 @@ export default function HomePage() {
     <div>
       {/* Section 1: Full-Bleed Dark Hero with Smooth Cross-Fading Background Slideshow */}
       <section className="w-full min-h-[calc(100vh-44px)] min-h-[calc(100svh-44px)] bg-black text-white relative overflow-hidden flex flex-col items-center justify-center px-4 sm:px-6 py-16 sm:py-20">
-        {/* Continuous cross-fading event photography (opacity-only to keep scroll crisp) */}
+        {/* Continuous cross-fading event photography with subtle Ken Burns zoom-in */}
         <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
           <AnimatePresence mode="sync">
             <motion.img
@@ -127,11 +129,18 @@ export default function HomePage() {
               src={activeSlide.src}
               alt={activeSlide.alt}
               decoding="async"
-              initial={reduced ? { opacity: 1 } : { opacity: 0 }}
-              animate={{ opacity: 1 }}
+              initial={reduced ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1 }}
+              animate={reduced ? { opacity: 1, scale: 1 } : { opacity: 1, scale: 1.08 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: reduced ? 0 : 1.4, ease: "easeInOut" }}
-              className="absolute inset-0 w-full h-full object-cover"
+              transition={
+                reduced
+                  ? { duration: 0 }
+                  : {
+                      opacity: { duration: 1.4, ease: "easeInOut" },
+                      scale: { duration: 7.5, ease: "easeOut" },
+                    }
+              }
+              className="absolute inset-0 w-full h-full object-cover transform-gpu will-change-transform"
             />
           </AnimatePresence>
           {/* Controlled cinematic scrim for Apple-sharp typography */}
@@ -151,7 +160,7 @@ export default function HomePage() {
           </motion.h1>
 
           <p className="mt-5 text-base sm:text-xl text-[#D2D2D7] max-w-xl mx-auto leading-relaxed">
-            Discover extraordinary concerts, comedy nights, and workshops. Reserve seats in seconds with Razorpay-verified passes.
+            Book seats in seconds and get instant digital passes on your phone.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -224,13 +233,13 @@ export default function HomePage() {
 
               <div className="relative z-10">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7D224E]">
-                  Digital Entry
+                  Instant Passes
                 </p>
                 <h3 className="mt-1 text-[26px] font-bold tracking-[-0.025em] text-[#1D1D1F] leading-tight">
-                  Passes, perfected.
+                  Skip the queue.
                 </h3>
                 <p className="mt-1.5 text-sm font-medium text-[#1D1D1F]/75">
-                  Instant discovery to venue entry.
+                  Show your ticket right from your phone.
                 </p>
               </div>
 
@@ -242,8 +251,8 @@ export default function HomePage() {
                     <span>Admit One</span>
                   </div>
                   <div className="mt-3.5 space-y-1">
-                    <p className="text-base font-semibold tracking-tight">Live Music &amp; Shows</p>
-                    <p className="text-xs text-white/70">Confirmed digital entry</p>
+                    <p className="text-base font-semibold tracking-tight">Concerts &amp; Shows</p>
+                    <p className="text-xs text-white/70">Ready to scan at entry</p>
                   </div>
                   <div className="mt-4 flex items-center gap-1.5">
                     <span className="h-6 w-1 bg-white/80 rounded-full" />
@@ -268,7 +277,7 @@ export default function HomePage() {
             </Link>
           </AppleReveal>
 
-          {/* Card 2: Sky Blue Split Apple Card — Atomic Seat Lock */}
+          {/* Card 2: Sky Blue Split Apple Card — Seat Hold */}
           <AppleReveal delay={0.1}>
             <Link
               to="/events"
@@ -281,13 +290,13 @@ export default function HomePage() {
 
               <div className="relative z-10">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0D4A78]">
-                  Live Capacity
+                  No Rush
                 </p>
                 <h3 className="mt-1 text-[26px] font-bold tracking-[-0.025em] text-[#1D1D1F] leading-tight">
-                  Atomic seat lock.
+                  Seats held for you.
                 </h3>
                 <p className="mt-1.5 text-sm font-medium text-[#1D1D1F]/75">
-                  10-minute hold. Zero overselling.
+                  Take 10 minutes to finish your booking.
                 </p>
               </div>
 
@@ -299,11 +308,11 @@ export default function HomePage() {
                       10:00
                     </span>
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0071E3]">
-                      Reserved
+                      Held
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-[#6E6E73]">
-                    Ticket inventory locked atomically during checkout.
+                    Your chosen tickets stay saved while you pay.
                   </p>
                   <div className="mt-4 h-1.5 w-full rounded-full bg-[#E8E8ED] overflow-hidden">
                     <div className="h-full w-3/4 rounded-full bg-[#0071E3]" />
@@ -320,7 +329,7 @@ export default function HomePage() {
             </Link>
           </AppleReveal>
 
-          {/* Card 3: Lavender Split Apple Card — Razorpay Verified */}
+          {/* Card 3: Lavender Split Apple Card — Easy Checkout */}
           <AppleReveal delay={0.16}>
             <Link
               to="/bookings"
@@ -333,22 +342,22 @@ export default function HomePage() {
 
               <div className="relative z-10">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4C359B]">
-                  Verified Checkout
+                  Easy Checkout
                 </p>
                 <h3 className="mt-1 text-[26px] font-bold tracking-[-0.025em] text-[#1D1D1F] leading-tight">
-                  Razorpay secured.
+                  Book in seconds.
                 </h3>
                 <p className="mt-1.5 text-sm font-medium text-[#1D1D1F]/75">
-                  Server-verified INR payments.
+                  Pay easily with UPI, cards, or wallets.
                 </p>
               </div>
 
-              {/* Dark Pass Card Visual matching MacBook dark frame in reference */}
+              {/* Dark Pass Card Visual */}
               <div className="relative z-10 mt-6 mx-auto w-[88%] translate-y-6 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-3">
                 <div className="rounded-t-[20px] bg-[#141417] p-5 pb-9 text-white shadow-[0_10px_24px_rgba(0,0,0,0.22)] border border-white/15">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-mono text-white/60">PE-PASS-VERIFIED</span>
-                    <span className="text-[#34C759] font-semibold">Captured</span>
+                    <span className="font-mono text-white/60">PE-8421</span>
+                    <span className="text-[#34C759] font-semibold">Paid</span>
                   </div>
                   <div className="mt-4 space-y-2">
                     <div className="h-2.5 w-3/4 rounded-full bg-white/20" />
@@ -464,12 +473,46 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Right: 3-Ticket Deck (Stacked at rest, Fans left / center / right on hover) */}
-            <div className="lg:col-span-7 relative h-[290px] sm:h-[360px] flex items-end justify-center overflow-hidden px-4">
-              {/* Left Pass — Sage Emerald */}
+            {/* Right: 3-Ticket Deck (Fans on desktop hover; cycles front card on mobile tap) */}
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Tap to cycle through sample event passes"
+              onClick={() => setActivePass((prev) => (prev + 1) % 3)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setActivePass((prev) => (prev + 1) % 3);
+                }
+              }}
+              className="lg:col-span-7 relative h-[305px] sm:h-[360px] flex items-end justify-center overflow-hidden px-4 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3] focus-visible:ring-inset"
+            >
+              {/* Mobile tap dots & hint */}
               <div
                 aria-hidden="true"
-                className="absolute bottom-0 w-42 sm:w-48 h-60 sm:h-68 rounded-t-[22px] bg-[#DFF2E6] border border-[#166845]/15 p-4 flex flex-col justify-between shadow-lg z-10 origin-bottom transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] -translate-x-5 translate-y-6 -rotate-4 scale-95 group-hover:-translate-x-28 sm:group-hover:-translate-x-36 group-hover:translate-y-2 group-hover:-rotate-12 group-hover:scale-100"
+                className="sm:hidden absolute top-2 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-2.5 py-1 rounded-full bg-black/5"
+              >
+                {[0, 1, 2].map((idx) => (
+                  <span
+                    key={idx}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      activePass === idx ? "w-4 bg-[#1D1D1F]" : "w-1.5 bg-[#1D1D1F]/25"
+                    }`}
+                  />
+                ))}
+                <span className="text-[10px] font-medium text-[#6E6E73] ml-0.5">Tap</span>
+              </div>
+
+              {/* Left Pass — Sage Emerald (slot 1 on mobile) */}
+              <div
+                aria-hidden="true"
+                className={`absolute bottom-0 w-48 sm:w-48 h-64 sm:h-68 rounded-t-[24px] sm:rounded-t-[22px] bg-[#DFF2E6] border border-[#166845]/15 p-4 sm:p-4 flex flex-col justify-between shadow-lg origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activePass === 1
+                    ? "z-30 translate-x-0 translate-y-0 rotate-0 scale-100 sm:z-10 sm:-translate-x-5 sm:translate-y-6 sm:-rotate-4 sm:scale-95"
+                    : activePass === 2
+                    ? "z-10 translate-x-6 translate-y-6 rotate-4 scale-95 sm:z-10 sm:-translate-x-5 sm:translate-y-6 sm:-rotate-4 sm:scale-95"
+                    : "z-10 -translate-x-6 translate-y-6 -rotate-4 scale-95 sm:z-10 sm:-translate-x-5 sm:translate-y-6 sm:-rotate-4 sm:scale-95"
+                } sm:group-hover:-translate-x-36 sm:group-hover:translate-y-2 sm:group-hover:-rotate-12 sm:group-hover:scale-100`}
               >
                 <div>
                   <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#166845] text-white">
@@ -495,10 +538,16 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right Pass — Warm Terracotta Coral */}
+              {/* Right Pass — Warm Terracotta Coral (slot 2 on mobile) */}
               <div
                 aria-hidden="true"
-                className="absolute bottom-0 w-42 sm:w-48 h-60 sm:h-68 rounded-t-[22px] bg-[#FCE4DC] border border-[#C84B31]/15 p-4 flex flex-col justify-between shadow-lg z-10 origin-bottom transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] translate-x-5 translate-y-6 rotate-4 scale-95 group-hover:translate-x-28 sm:group-hover:translate-x-36 group-hover:translate-y-2 group-hover:rotate-12 group-hover:scale-100"
+                className={`absolute bottom-0 w-48 sm:w-48 h-64 sm:h-68 rounded-t-[24px] sm:rounded-t-[22px] bg-[#FCE4DC] border border-[#C84B31]/15 p-4 sm:p-4 flex flex-col justify-between shadow-lg origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activePass === 2
+                    ? "z-30 translate-x-0 translate-y-0 rotate-0 scale-100 sm:z-10 sm:translate-x-5 sm:translate-y-6 sm:rotate-4 sm:scale-95"
+                    : activePass === 1
+                    ? "z-10 -translate-x-6 translate-y-6 -rotate-4 scale-95 sm:z-10 sm:translate-x-5 sm:translate-y-6 sm:rotate-4 sm:scale-95"
+                    : "z-10 translate-x-6 translate-y-6 rotate-4 scale-95 sm:z-10 sm:translate-x-5 sm:translate-y-6 sm:rotate-4 sm:scale-95"
+                } sm:group-hover:translate-x-36 sm:group-hover:translate-y-2 sm:group-hover:rotate-12 sm:group-hover:scale-100`}
               >
                 <div>
                   <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#C84B31] text-white">
@@ -524,10 +573,16 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Center Pass — Matte Obsidian */}
+              {/* Center Pass — Matte Obsidian (slot 0 on mobile) */}
               <div
                 aria-hidden="true"
-                className="relative w-48 sm:w-56 h-64 sm:h-[296px] rounded-t-[24px] bg-[#1D1D1F] text-white border border-white/15 p-5 flex flex-col justify-between shadow-[0_12px_26px_rgba(0,0,0,0.22)] z-20 translate-y-3 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:scale-[1.03]"
+                className={`relative w-48 sm:w-56 h-64 sm:h-[296px] rounded-t-[24px] bg-[#1D1D1F] text-white border border-white/15 p-5 flex flex-col justify-between shadow-[0_12px_26px_rgba(0,0,0,0.22)] origin-bottom transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activePass === 0
+                    ? "z-30 translate-x-0 translate-y-0 rotate-0 scale-100 sm:z-20 sm:translate-y-3"
+                    : activePass === 1
+                    ? "z-20 translate-x-6 translate-y-6 rotate-4 scale-95 sm:z-20 sm:translate-x-0 sm:translate-y-3 sm:rotate-0 sm:scale-100"
+                    : "z-20 -translate-x-6 translate-y-6 -rotate-4 scale-95 sm:z-20 sm:translate-x-0 sm:translate-y-3 sm:rotate-0 sm:scale-100"
+                } sm:group-hover:translate-y-0 sm:group-hover:scale-[1.03]`}
               >
                 <div>
                   <div className="flex items-center justify-between">

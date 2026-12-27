@@ -89,7 +89,7 @@ export default function ManageEventsPage() {
   return (
     <AdminLayout
       title="Manage Events"
-      subtitle="Monitor live inventory, publish drafts, and update schedules"
+      subtitle="Track ticket sales, publish drafts, and update schedules"
       actions={
         <Link to="/admin/events/new">
           <Button size="sm">

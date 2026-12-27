@@ -9,7 +9,7 @@ export default function PublicFooter() {
     <footer className="bg-[#F5F5F7] text-[#6E6E73] border-t border-black/8 mt-24">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <p className="text-xs leading-relaxed pb-6 border-b border-black/8">
-          All ticket prices are listed in INR and verified server-side. Pending reservations hold capacity for 10 minutes while you complete Razorpay checkout.
+          All ticket prices are shown in INR. Your selected seats are held for 10 minutes while you complete checkout.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 py-8">
@@ -56,7 +56,7 @@ export default function PublicFooter() {
 
         <div className="pt-6 border-t border-black/8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#86868B]">
           <p>Copyright © {new Date().getFullYear()} PassEntry. All rights reserved.</p>
-          <p>Payments verified by Razorpay</p>
+          <p>Safe &amp; secure online checkout</p>
         </div>
       </div>
     </footer>

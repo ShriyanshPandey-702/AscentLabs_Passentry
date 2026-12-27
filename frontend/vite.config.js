@@ -6,6 +6,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
+
+    // Allow your current ngrok hostname
+    allowedHosts: ["kissable-condiment-easiest.ngrok-free.dev"],
+
     proxy: {
       "/api": {
         target: "http://localhost:3000",

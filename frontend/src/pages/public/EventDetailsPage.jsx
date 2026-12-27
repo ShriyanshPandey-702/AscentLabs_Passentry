@@ -252,7 +252,7 @@ export default function EventDetailsPage() {
           </Button>
 
           <p className="text-[11px] text-[#86868B] text-center leading-relaxed">
-            Seats lock for 10 minutes while you complete Razorpay payment.
+            Your seats are held for 10 minutes while you complete checkout.
           </p>
         </aside>
       </div>

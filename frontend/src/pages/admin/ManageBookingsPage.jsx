@@ -342,7 +342,7 @@ export default function ManageBookingsPage() {
             </div>
 
             {paymentLoading ? (
-              <p className="text-sm text-[#6E6E73]">Loading Razorpay payment records...</p>
+              <p className="text-sm text-[#6E6E73]">Loading payment details...</p>
             ) : (
               <>
                 {refundError && (

@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
               </div>
             )}
             <div>
-              <label htmlFor="fp-email" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">Email</label>
+              <label htmlFor="fp-email" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">Email <span className="text-[#D70015]" aria-hidden="true">*</span></label>
               <input
                 id="fp-email"
                 type="email"

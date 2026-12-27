@@ -350,7 +350,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8E8E93]">
-                      Event Inventory
+                      Event Capacity
                     </p>
                     <h2 className="text-base font-bold mt-0.5">Capacity &amp; Demand</h2>
                   </div>

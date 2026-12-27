@@ -33,6 +33,7 @@ export default function SearchableCombobox({
     <div ref={boxRef} className="relative">
       <label htmlFor={id} className="block text-xs font-medium text-[#1D1D1F] mb-1">
         {label}
+        {required && <span className="text-[#D70015] ml-0.5" aria-hidden="true">*</span>}
       </label>
 
       <div className="relative">

@@ -188,7 +188,7 @@ export default function EventFormPage() {
       const res = await eventService.uploadBanner(activeEventId, file);
       setForm((prev) => ({ ...prev, bannerImage: getImageUrl(res.data?.bannerImage) }));
       setPendingBannerFile(null);
-      setImageMsg("Event banner uploaded to Cloudinary.");
+      setImageMsg("Event banner uploaded successfully.");
     } catch (err) {
       setError(err.errors?.[0]?.message || err.message || "Failed to upload event banner.");
     } finally {
@@ -245,7 +245,7 @@ export default function EventFormPage() {
     try {
       const res = await eventService.uploadGalleryImages(activeEventId, selected);
       setGalleryImages(Array.isArray(res.data?.images) ? res.data.images : []);
-      setImageMsg("Gallery images uploaded to Cloudinary.");
+      setImageMsg("Gallery images uploaded successfully.");
     } catch (err) {
       setError(err.errors?.[0]?.message || err.message || "Failed to upload gallery images.");
     } finally {
@@ -368,7 +368,7 @@ export default function EventFormPage() {
             <div className="space-y-4">
               <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Basic details</h2>
               <div>
-                <label htmlFor="ev-title" className="block text-xs font-medium text-[#1D1D1F] mb-1">Title</label>
+                <label htmlFor="ev-title" className="block text-xs font-medium text-[#1D1D1F] mb-1">Title <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                 <input id="ev-title" required value={form.title} onChange={setField("title")} placeholder="e.g. Sunburn Arena Night" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -390,7 +390,7 @@ export default function EventFormPage() {
               <div className="rounded-[16px] border border-black/10 bg-[#F5F5F7]/60 p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold text-[#1D1D1F]">Cloudinary Media</p>
+                    <p className="text-xs font-semibold text-[#1D1D1F]">Event Photos</p>
                     <p className="text-[11px] text-[#6E6E73]">
                       JPEG, PNG, or WebP · Max 5 MB per image · Up to {MAX_GALLERY_IMAGES} gallery photos
                     </p>
@@ -496,7 +496,7 @@ export default function EventFormPage() {
               </div>
 
               <div>
-                <label htmlFor="ev-desc" className="block text-xs font-medium text-[#1D1D1F] mb-1">Description</label>
+                <label htmlFor="ev-desc" className="block text-xs font-medium text-[#1D1D1F] mb-1">Description <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                 <textarea id="ev-desc" required rows={4} value={form.description} onChange={setField("description")} placeholder="Describe the experience, lineup, and entry instructions..." className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
               </div>
             </div>
@@ -505,11 +505,11 @@ export default function EventFormPage() {
               <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Location</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="ev-venue" className="block text-xs font-medium text-[#1D1D1F] mb-1">Venue</label>
+                  <label htmlFor="ev-venue" className="block text-xs font-medium text-[#1D1D1F] mb-1">Venue <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-venue" required value={form.venue} onChange={setField("venue")} placeholder="e.g. Phoenix Marketcity Courtyard" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
                 <div>
-                  <label htmlFor="ev-addr" className="block text-xs font-medium text-[#1D1D1F] mb-1">Address</label>
+                  <label htmlFor="ev-addr" className="block text-xs font-medium text-[#1D1D1F] mb-1">Address <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-addr" required value={form.address} onChange={setField("address")} placeholder="Street, landmark, pincode" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
               </div>
@@ -549,19 +549,19 @@ export default function EventFormPage() {
               <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Schedule &amp; Registration window</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="ev-rs" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration start</label>
+                  <label htmlFor="ev-rs" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration start <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-rs" type="datetime-local" required value={form.registrationStart} onChange={setField("registrationStart")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
                 <div>
-                  <label htmlFor="ev-re" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration end</label>
+                  <label htmlFor="ev-re" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration end <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-re" type="datetime-local" required value={form.registrationEnd} onChange={setField("registrationEnd")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
                 <div>
-                  <label htmlFor="ev-sd" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event start</label>
+                  <label htmlFor="ev-sd" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event start <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-sd" type="datetime-local" required value={form.startDate} onChange={setField("startDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
                 <div>
-                  <label htmlFor="ev-ed" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event end</label>
+                  <label htmlFor="ev-ed" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event end <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-ed" type="datetime-local" required value={form.endDate} onChange={setField("endDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
               </div>
@@ -571,14 +571,14 @@ export default function EventFormPage() {
               <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Tickets &amp; Capacity</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="ev-price" className="block text-xs font-medium text-[#1D1D1F] mb-1">Ticket price (₹ INR)</label>
+                  <label htmlFor="ev-price" className="block text-xs font-medium text-[#1D1D1F] mb-1">Ticket price (₹ INR) <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-price" type="number" min="0" step="1" required value={form.ticketPriceRupees} onChange={setField("ticketPriceRupees")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                   <p className="text-[11px] text-[#6E6E73] mt-1">
-                    Stored as {previewPricePaise} paise on backend.
+                    Enter 0 for a free event.
                   </p>
                 </div>
                 <div>
-                  <label htmlFor="ev-cap" className="block text-xs font-medium text-[#1D1D1F] mb-1">Total capacity</label>
+                  <label htmlFor="ev-cap" className="block text-xs font-medium text-[#1D1D1F] mb-1">Total capacity <span className="text-[#D70015]" aria-hidden="true">*</span></label>
                   <input id="ev-cap" type="number" min="1" step="1" required value={form.totalCapacity} onChange={setField("totalCapacity")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
               </div>

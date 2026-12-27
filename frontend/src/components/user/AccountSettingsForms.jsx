@@ -176,7 +176,7 @@ export default function AccountSettingsForms() {
         <div className="space-y-4">
           <div>
             <label htmlFor="prof-name" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
-              Full name
+              Full name <span className="text-[#D70015]" aria-hidden="true">*</span>
             </label>
             <input
               id="prof-name"
@@ -190,7 +190,7 @@ export default function AccountSettingsForms() {
 
           <div>
             <label htmlFor="prof-email" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
-              Email address
+              Email address <span className="text-[#D70015]" aria-hidden="true">*</span>
             </label>
             <input
               id="prof-email"
@@ -207,7 +207,7 @@ export default function AccountSettingsForms() {
 
           <div>
             <label className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
-              Profile photo (Cloudinary upload · max 2 MB)
+              Profile photo (JPEG, PNG, or WebP · max 2 MB)
             </label>
             <div className="flex flex-wrap items-center gap-3 mb-3">
               {getImageUrl(user?.profileImage) || profileImage ? (
@@ -217,8 +217,11 @@ export default function AccountSettingsForms() {
                   className="h-12 w-12 rounded-full object-cover border border-black/10 shrink-0"
                 />
               ) : (
-                <div className="h-12 w-12 rounded-full bg-[#F5F5F7] border border-black/10 flex items-center justify-center text-xs font-semibold text-[#6E6E73] shrink-0">
-                  No photo
+                <div
+                  aria-label="No profile photo"
+                  className="h-12 w-12 rounded-full bg-[#F5F5F7] border border-black/10 flex items-center justify-center text-[#86868B] shrink-0"
+                >
+                  <User className="h-5 w-5" />
                 </div>
               )}
 
@@ -313,7 +316,7 @@ export default function AccountSettingsForms() {
         <div className="space-y-4">
           <div>
             <label htmlFor="pw-current" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
-              Current password
+              Current password <span className="text-[#D70015]" aria-hidden="true">*</span>
             </label>
             <input
               id="pw-current"
@@ -329,7 +332,7 @@ export default function AccountSettingsForms() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="pw-new" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
-                New password
+                New password <span className="text-[#D70015]" aria-hidden="true">*</span>
               </label>
               <input
                 id="pw-new"
@@ -345,7 +348,7 @@ export default function AccountSettingsForms() {
 
             <div>
               <label htmlFor="pw-confirm" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
-                Confirm new password
+                Confirm new password <span className="text-[#D70015]" aria-hidden="true">*</span>
               </label>
               <input
                 id="pw-confirm"
