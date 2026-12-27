@@ -29,6 +29,27 @@ const locationSchema = z.object({
         .default("India")
 });
 
+// Reusable Cloudinary / URL image input normalization
+const imageObjectSchema = z.object({
+    url: z.union([
+        z.string().trim().url("Please provide a valid image URL"),
+        z.literal("")
+    ]),
+    publicId: z.string().trim().optional().default("")
+});
+
+const normalizedImageSchema = z
+    .union([
+        imageObjectSchema,
+        z.string().trim().url("Please provide a valid image URL"),
+        z.literal("")
+    ])
+    .transform((value) =>
+        typeof value === "string"
+            ? { url: value, publicId: "" }
+            : { url: value.url, publicId: value.publicId || "" }
+    );
+
 // Reusable event fields
 const eventFieldsSchema = z.object({
     title: z
@@ -47,15 +68,12 @@ const eventFieldsSchema = z.object({
         .trim()
         .min(2, "Category must contain at least 2 characters"),
 
-    bannerImage: z
-        .string()
-        .trim()
-        .optional(),
+    bannerImage: normalizedImageSchema.optional(),
 
     images: z
-        .array(z.string().trim().min(1, "Image URL cannot be empty"))
-        .optional()
-        .default([]),
+        .array(normalizedImageSchema)
+        .max(10, "Maximum 10 gallery images allowed")
+        .optional(),
 
     location: locationSchema,
 

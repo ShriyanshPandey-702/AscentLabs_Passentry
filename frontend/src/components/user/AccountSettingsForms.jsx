@@ -1,16 +1,22 @@
-import { useEffect, useState } from "react";
-import { User, KeyRound, Eye, EyeOff, CheckCircle2, XCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { User, KeyRound, Eye, EyeOff, CheckCircle2, XCircle, Upload, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { userService } from "../../services/user.service.js";
+import { getImageUrl } from "../../utils/format.js";
 import Button from "../ui/Button.jsx";
+
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 export default function AccountSettingsForms() {
   const { user, refreshUser } = useAuth();
+  const avatarInputRef = useRef(null);
 
   // Edit Profile State
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
-  const [profileImage, setProfileImage] = useState(user?.profileImage || "");
+  const [profileImage, setProfileImage] = useState(getImageUrl(user?.profileImage));
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMsg, setProfileMsg] = useState("");
   const [profileErr, setProfileErr] = useState("");
@@ -28,8 +34,54 @@ export default function AccountSettingsForms() {
     if (!user) return;
     setName(user.name || "");
     setEmail(user.email || "");
-    setProfileImage(user.profileImage || "");
+    setProfileImage(getImageUrl(user.profileImage));
   }, [user]);
+
+  const handleAvatarFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setProfileMsg("");
+    setProfileErr("");
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      return setProfileErr("Please select a JPEG, PNG, or WebP image.");
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      return setProfileErr("Profile image must be 2 MB or smaller.");
+    }
+
+    setAvatarBusy(true);
+    try {
+      const res = await userService.uploadProfileImage(file);
+      await refreshUser();
+      setProfileImage(getImageUrl(res.data?.profileImage));
+      setProfileMsg(res.message || "Profile image uploaded successfully.");
+    } catch (err) {
+      const detail = err.errors?.[0]?.message;
+      setProfileErr(detail || err.message || "Failed to upload profile image.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleDeleteAvatar = async () => {
+    setProfileMsg("");
+    setProfileErr("");
+    setAvatarBusy(true);
+    try {
+      const res = await userService.deleteProfileImage();
+      await refreshUser();
+      setProfileImage("");
+      setProfileMsg(res.message || "Profile image removed successfully.");
+    } catch (err) {
+      const detail = err.errors?.[0]?.message;
+      setProfileErr(detail || err.message || "Failed to remove profile image.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
@@ -154,8 +206,56 @@ export default function AccountSettingsForms() {
           </div>
 
           <div>
+            <label className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
+              Profile photo (Cloudinary upload · max 2 MB)
+            </label>
+            <div className="flex flex-wrap items-center gap-3 mb-3">
+              {getImageUrl(user?.profileImage) || profileImage ? (
+                <img
+                  src={getImageUrl(user?.profileImage) || profileImage}
+                  alt={user?.name || "Profile preview"}
+                  className="h-12 w-12 rounded-full object-cover border border-black/10 shrink-0"
+                />
+              ) : (
+                <div className="h-12 w-12 rounded-full bg-[#F5F5F7] border border-black/10 flex items-center justify-center text-xs font-semibold text-[#6E6E73] shrink-0">
+                  No photo
+                </div>
+              )}
+
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAvatarFileChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={avatarBusy}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Upload photo
+              </Button>
+              {getImageUrl(user?.profileImage) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={avatarBusy}
+                  onClick={handleDeleteAvatar}
+                  className="text-[#D70015] hover:bg-[#D70015]/8"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove
+                </Button>
+              )}
+            </div>
+
             <label htmlFor="prof-img" className="block text-xs font-medium text-[#1D1D1F] mb-1.5">
-              Profile image URL (optional)
+              Or external profile image URL (optional)
             </label>
             <input
               id="prof-img"

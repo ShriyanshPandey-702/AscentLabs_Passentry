@@ -4,7 +4,7 @@ import { Ticket, ShieldCheck, LogOut, ChevronRight, Calendar, Mail, Compass } fr
 import { useAuth } from "../../context/AuthContext.jsx";
 import { bookingService } from "../../services/booking.service.js";
 import { authService } from "../../services/auth.service.js";
-import { formatEventDateTime, formatPriceFromPaise } from "../../utils/format.js";
+import { formatEventDateTime, formatPriceFromPaise, getImageUrl } from "../../utils/format.js";
 import Badge from "../../components/ui/Badge.jsx";
 import Button from "../../components/ui/Button.jsx";
 import AccountSettingsForms from "../../components/user/AccountSettingsForms.jsx";
@@ -78,9 +78,9 @@ export default function ProfilePage() {
       <AppleReveal>
         <div className="rounded-[26px] bg-[#1D1D1F] text-white p-7 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-5 min-w-0">
-            {user?.profileImage ? (
+            {getImageUrl(user?.profileImage) ? (
               <img
-                src={user.profileImage}
+                src={getImageUrl(user.profileImage)}
                 alt={user.name}
                 className="h-20 w-20 rounded-full object-cover border-2 border-white/20 shrink-0"
               />

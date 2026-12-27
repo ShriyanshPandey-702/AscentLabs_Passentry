@@ -1,4 +1,3 @@
-
 import Event from "../models/event.model.js";
 
 // CREATE EVENT
@@ -57,7 +56,7 @@ const updateEventById = async (eventId, adminId, updateData) => {
             $set: updateData
         },
         {
-            new: true,
+            returnDocument: "after",
             runValidators: true
         }
     );
@@ -110,7 +109,7 @@ const publishEvent = async (eventId, adminId) => {
             }
         },
         {
-            new: true,
+            returnDocument: "after",
             runValidators: true
         }
     );
@@ -130,7 +129,7 @@ const cancelEvent = async (eventId, adminId) => {
             }
         },
         {
-            new: true,
+            returnDocument: "after",
             runValidators: true
         }
     );
@@ -150,7 +149,94 @@ const completeEvent = async (eventId, adminId) => {
             }
         },
         {
-            new: true,
+            returnDocument: "after",
+            runValidators: true
+        }
+    );
+};
+
+// UPDATE EVENT BANNER
+const updateEventBanner = async (eventId, adminId, bannerImage) => {
+    return await Event.findOneAndUpdate(
+        {
+            _id: eventId,
+            createdBy: adminId
+        },
+        {
+            $set: {
+                bannerImage
+            }
+        },
+        {
+            returnDocument: "after",
+            runValidators: true
+        }
+    );
+};
+
+// DELETE EVENT BANNER
+const deleteEventBanner = async (eventId, adminId) => {
+    return await Event.findOneAndUpdate(
+        {
+            _id: eventId,
+            createdBy: adminId
+        },
+        {
+            $set: {
+                bannerImage: {
+                    url: "",
+                    publicId: ""
+                }
+            }
+        },
+        {
+            returnDocument: "after",
+            runValidators: true
+        }
+    );
+};
+
+// ADD EVENT GALLERY IMAGES
+const addEventGalleryImages = async (eventId, adminId, images) => {
+    return await Event.findOneAndUpdate(
+        {
+            _id: eventId,
+            createdBy: adminId
+        },
+        {
+            $push: {
+                images: {
+                    $each: images
+                }
+            }
+        },
+        {
+            returnDocument: "after",
+            runValidators: true
+        }
+    );
+};
+
+// DELETE EVENT GALLERY IMAGE
+const deleteEventGalleryImage = async (
+    eventId,
+    adminId,
+    imageId
+) => {
+    return await Event.findOneAndUpdate(
+        {
+            _id: eventId,
+            createdBy: adminId
+        },
+        {
+            $pull: {
+                images: {
+                    _id: imageId
+                }
+            }
+        },
+        {
+            returnDocument: "after",
             runValidators: true
         }
     );
@@ -169,5 +255,9 @@ export {
     findPublishedEvents,
     publishEvent,
     cancelEvent,
-    completeEvent
+    completeEvent,
+    updateEventBanner,
+    deleteEventBanner,
+    addEventGalleryImages,
+    deleteEventGalleryImage
 };

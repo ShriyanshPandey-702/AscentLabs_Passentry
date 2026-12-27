@@ -1,13 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { Calendar, MapPin, ChevronRight } from "lucide-react";
+import { Calendar, MapPin, ChevronRight, Upload, Trash2, ImagePlus } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout.jsx";
 import { eventService } from "../../services/event.service.js";
-import { formatEventDateTime, formatPriceFromPaise, toDatetimeLocalInput } from "../../utils/format.js";
+import {
+  formatEventDateTime,
+  formatPriceFromPaise,
+  toDatetimeLocalInput,
+  getImageUrl,
+} from "../../utils/format.js";
 import { COUNTRIES, getStatesForCountry, getCitiesForState } from "../../data/locations.js";
 import Button from "../../components/ui/Button.jsx";
 import SearchableCombobox from "../../components/ui/SearchableCombobox.jsx";
 import { PageSkeleton } from "../../components/ui/Skeleton.jsx";
+
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_EVENT_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_GALLERY_IMAGES = 10;
 
 const EVENT_CATEGORIES = [
   "Music",
@@ -40,10 +49,20 @@ export default function EventFormPage() {
   const { eventId } = useParams();
   const isEdit = Boolean(eventId);
   const navigate = useNavigate();
+  const bannerInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
 
   const [loading, setLoading] = useState(isEdit);
   const [submitting, setSubmitting] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
   const [error, setError] = useState("");
+  const [imageMsg, setImageMsg] = useState("");
+  const [eventStatus, setEventStatus] = useState("draft");
+  const [galleryImages, setGalleryImages] = useState([]);
+  const [pendingBannerFile, setPendingBannerFile] = useState(null);
+  const [pendingBannerPreview, setPendingBannerPreview] = useState("");
+  const [pendingGalleryFiles, setPendingGalleryFiles] = useState([]);
+  const [createdDraftId, setCreatedDraftId] = useState("");
 
   const [form, setForm] = useState({
     title: "",
@@ -64,6 +83,16 @@ export default function EventFormPage() {
   });
 
   useEffect(() => {
+    if (!pendingBannerFile) {
+      setPendingBannerPreview("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(pendingBannerFile);
+    setPendingBannerPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [pendingBannerFile]);
+
+  useEffect(() => {
     if (!isEdit) return;
     let active = true;
     eventService
@@ -75,11 +104,13 @@ export default function EventFormPage() {
           setError("Event not found in your admin events.");
           return;
         }
+        setEventStatus(ev.status || "draft");
+        setGalleryImages(Array.isArray(ev.images) ? ev.images : []);
         setForm({
           title: ev.title || "",
           description: ev.description || "",
           category: ev.category || "Music",
-          bannerImage: ev.bannerImage || "",
+          bannerImage: getImageUrl(ev.bannerImage),
           venue: ev.location?.venue || "",
           address: ev.location?.address || "",
           country: ev.location?.country || "India",
@@ -123,6 +154,120 @@ export default function EventFormPage() {
   const stateOptions = getStatesForCountry(form.country);
   const cityOptions = getCitiesForState(form.country, form.state);
   const previewPricePaise = Math.max(0, Math.round(Number(form.ticketPriceRupees || 0) * 100));
+  const imagesLocked = ["cancelled", "completed"].includes(eventStatus);
+  const activeEventId = eventId || createdDraftId;
+  const previewBannerUrl = pendingBannerPreview || form.bannerImage;
+
+  const validateImageFile = (file) => {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      return "Only JPEG, PNG, and WebP images are allowed.";
+    }
+    if (file.size > MAX_EVENT_IMAGE_BYTES) {
+      return "Each event image must be 5 MB or smaller.";
+    }
+    return "";
+  };
+
+  const handleBannerFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setError("");
+    setImageMsg("");
+    const validationErr = validateImageFile(file);
+    if (validationErr) return setError(validationErr);
+
+    if (!activeEventId) {
+      setPendingBannerFile(file);
+      return;
+    }
+
+    setImageBusy(true);
+    try {
+      const res = await eventService.uploadBanner(activeEventId, file);
+      setForm((prev) => ({ ...prev, bannerImage: getImageUrl(res.data?.bannerImage) }));
+      setPendingBannerFile(null);
+      setImageMsg("Event banner uploaded to Cloudinary.");
+    } catch (err) {
+      setError(err.errors?.[0]?.message || err.message || "Failed to upload event banner.");
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const handleRemoveBanner = async () => {
+    setError("");
+    setImageMsg("");
+    if (pendingBannerFile) {
+      setPendingBannerFile(null);
+      return;
+    }
+    if (!activeEventId) {
+      setForm((prev) => ({ ...prev, bannerImage: "" }));
+      return;
+    }
+    setImageBusy(true);
+    try {
+      await eventService.deleteBanner(activeEventId);
+      setForm((prev) => ({ ...prev, bannerImage: "" }));
+      setImageMsg("Event banner removed.");
+    } catch (err) {
+      setError(err.errors?.[0]?.message || err.message || "Failed to remove event banner.");
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const handleGalleryFilesChange = async (e) => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (selected.length === 0) return;
+
+    setError("");
+    setImageMsg("");
+    for (const file of selected) {
+      const validationErr = validateImageFile(file);
+      if (validationErr) return setError(validationErr);
+    }
+
+    const currentTotal = galleryImages.length + pendingGalleryFiles.length;
+    if (currentTotal + selected.length > MAX_GALLERY_IMAGES) {
+      return setError(`Maximum ${MAX_GALLERY_IMAGES} gallery images allowed per event.`);
+    }
+
+    if (!activeEventId) {
+      setPendingGalleryFiles((prev) => [...prev, ...selected]);
+      return;
+    }
+
+    setImageBusy(true);
+    try {
+      const res = await eventService.uploadGalleryImages(activeEventId, selected);
+      setGalleryImages(Array.isArray(res.data?.images) ? res.data.images : []);
+      setImageMsg("Gallery images uploaded to Cloudinary.");
+    } catch (err) {
+      setError(err.errors?.[0]?.message || err.message || "Failed to upload gallery images.");
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const handleDeleteGalleryImage = async (imageId) => {
+    if (!activeEventId || !imageId) return;
+    setError("");
+    setImageMsg("");
+    setImageBusy(true);
+    try {
+      const res = await eventService.deleteGalleryImage(activeEventId, imageId);
+      setGalleryImages(Array.isArray(res.data?.images) ? res.data.images : []);
+      setImageMsg("Gallery image removed.");
+    } catch (err) {
+      setError(err.errors?.[0]?.message || err.message || "Failed to remove gallery image.");
+    } finally {
+      setImageBusy(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -142,7 +287,7 @@ export default function EventFormPage() {
       title: form.title.trim(),
       description: form.description.trim(),
       category: form.category.trim(),
-      bannerImage: form.bannerImage.trim() || undefined,
+      bannerImage: form.bannerImage.trim(),
       location: {
         venue: form.venue.trim(),
         address: form.address.trim(),
@@ -158,13 +303,33 @@ export default function EventFormPage() {
       totalCapacity,
     };
 
+    if (!isEdit && !payload.bannerImage) {
+      delete payload.bannerImage;
+    }
+
     setSubmitting(true);
     try {
-      if (isEdit) {
-        await eventService.updateEvent(eventId, payload);
+      let targetEventId = activeEventId;
+      if (targetEventId) {
+        await eventService.updateEvent(targetEventId, payload);
       } else {
-        await eventService.createEvent(payload);
+        const createdRes = await eventService.createEvent(payload);
+        targetEventId = createdRes.data?._id;
+        if (targetEventId) setCreatedDraftId(targetEventId);
       }
+
+      if (targetEventId && pendingBannerFile) {
+        const bannerRes = await eventService.uploadBanner(targetEventId, pendingBannerFile);
+        setForm((prev) => ({ ...prev, bannerImage: getImageUrl(bannerRes.data?.bannerImage) }));
+        setPendingBannerFile(null);
+      }
+
+      if (targetEventId && pendingGalleryFiles.length > 0) {
+        const galleryRes = await eventService.uploadGalleryImages(targetEventId, pendingGalleryFiles);
+        setGalleryImages(Array.isArray(galleryRes.data?.images) ? galleryRes.data.images : []);
+        setPendingGalleryFiles([]);
+      }
+
       navigate("/admin/events");
     } catch (err) {
       setError(err.errors?.[0]?.message || err.message || "Failed to save event.");
@@ -194,6 +359,11 @@ export default function EventFormPage() {
                 {error}
               </div>
             )}
+            {imageMsg && (
+              <div className="p-3.5 rounded-[12px] bg-[#00802B]/10 border border-[#00802B]/20 text-sm text-[#00802B]">
+                {imageMsg}
+              </div>
+            )}
 
             <div className="space-y-4">
               <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Basic details</h2>
@@ -216,6 +386,115 @@ export default function EventFormPage() {
                   <input id="ev-banner" type="url" value={form.bannerImage} onChange={setField("bannerImage")} placeholder="https://..." className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
                 </div>
               </div>
+
+              <div className="rounded-[16px] border border-black/10 bg-[#F5F5F7]/60 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1D1D1F]">Cloudinary Media</p>
+                    <p className="text-[11px] text-[#6E6E73]">
+                      JPEG, PNG, or WebP · Max 5 MB per image · Up to {MAX_GALLERY_IMAGES} gallery photos
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={bannerInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleBannerFileChange}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={imagesLocked || imageBusy}
+                      loading={imageBusy}
+                      onClick={() => bannerInputRef.current?.click()}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      {previewBannerUrl ? "Replace banner" : "Upload banner"}
+                    </Button>
+                    {previewBannerUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={imagesLocked || imageBusy}
+                        onClick={handleRemoveBanner}
+                        className="text-[#D70015] hover:bg-[#D70015]/8"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove banner
+                      </Button>
+                    )}
+
+                    <input
+                      ref={galleryInputRef}
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleGalleryFilesChange}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={imagesLocked || imageBusy || galleryImages.length + pendingGalleryFiles.length >= MAX_GALLERY_IMAGES}
+                      onClick={() => galleryInputRef.current?.click()}
+                    >
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      Add gallery ({galleryImages.length + pendingGalleryFiles.length}/{MAX_GALLERY_IMAGES})
+                    </Button>
+                  </div>
+                </div>
+
+                {imagesLocked && (
+                  <p className="text-[11px] text-[#D70015]">
+                    Images cannot be modified while event status is {eventStatus}.
+                  </p>
+                )}
+
+                {(galleryImages.length > 0 || pendingGalleryFiles.length > 0) && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                    {galleryImages.map((img) => {
+                      const src = getImageUrl(img);
+                      return (
+                        <div key={img._id || src} className="relative group aspect-[16/10] rounded-[12px] overflow-hidden border border-black/10 bg-white">
+                          <img src={src} alt="Gallery" className="h-full w-full object-cover" />
+                          {!imagesLocked && img._id && (
+                            <button
+                              type="button"
+                              aria-label="Delete gallery image"
+                              disabled={imageBusy}
+                              onClick={() => handleDeleteGalleryImage(img._id)}
+                              className="absolute top-1.5 right-1.5 h-7 w-7 rounded-full bg-black/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {pendingGalleryFiles.map((file, idx) => (
+                      <div key={`${file.name}-${idx}`} className="relative aspect-[16/10] rounded-[12px] overflow-hidden border border-[#0071E3]/40 bg-white px-2 flex items-center justify-between text-[11px] text-[#1D1D1F]">
+                        <span className="truncate pr-2">{file.name}</span>
+                        <button
+                          type="button"
+                          aria-label="Remove queued image"
+                          onClick={() =>
+                            setPendingGalleryFiles((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-[#D70015] shrink-0 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label htmlFor="ev-desc" className="block text-xs font-medium text-[#1D1D1F] mb-1">Description</label>
                 <textarea id="ev-desc" required rows={4} value={form.description} onChange={setField("description")} placeholder="Describe the experience, lineup, and entry instructions..." className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
@@ -320,8 +599,8 @@ export default function EventFormPage() {
             <div className="admin-panel rounded-[24px] overflow-hidden">
               <div className="px-4 pt-4">
                 <div className="aspect-[16/10] rounded-[16px] bg-[#F5F5F7] border border-black/10 overflow-hidden flex items-center justify-center">
-                  {form.bannerImage ? (
-                    <img src={form.bannerImage} alt="Preview" decoding="async" className="w-full h-full object-cover" />
+                  {previewBannerUrl ? (
+                    <img src={previewBannerUrl} alt="Preview" decoding="async" className="w-full h-full object-cover" />
                   ) : (
                     <div className="text-center text-[#86868B] px-4">
                       <Calendar className="h-7 w-7 mx-auto mb-1.5 text-[#1D1D1F]/35" />

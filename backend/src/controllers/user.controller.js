@@ -3,7 +3,9 @@ import ApiResponse from "../utils/ApiResponse.js";
 import {
     getProfileService,
     updateProfileService,
-    changePasswordService
+    changePasswordService,
+    uploadProfileImageService,
+    deleteProfileImageService
 } from "../services/user.service.js";
 
 // Get logged-in user profile
@@ -40,8 +42,28 @@ const changePasswordController = asyncHandler(async (req, res) => {
         .json(new ApiResponse(200, result.message, null));
 });
 
+// Upload or replace logged-in user profile image
+const uploadProfileImageController = asyncHandler(async (req, res) => {
+    const user = await uploadProfileImageService(req.user._id, req.file);
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, "Profile image uploaded successfully", user));
+});
+
+// Remove logged-in user profile image
+const deleteProfileImageController = asyncHandler(async (req, res) => {
+    const user = await deleteProfileImageService(req.user._id);
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, "Profile image removed successfully", user));
+});
+
 export {
     getProfileController,
     updateProfileController,
-    changePasswordController
+    changePasswordController,
+    uploadProfileImageController,
+    deleteProfileImageController
 };

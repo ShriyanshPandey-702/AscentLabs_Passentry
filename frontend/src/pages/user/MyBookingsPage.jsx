@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Ticket, Calendar, MapPin, ChevronRight } from "lucide-react";
 import { bookingService } from "../../services/booking.service.js";
-import { formatEventDateTime, formatPriceFromPaise } from "../../utils/format.js";
+import { formatEventDateTime, formatPriceFromPaise, getImageUrl } from "../../utils/format.js";
 import Badge from "../../components/ui/Badge.jsx";
 import Button from "../../components/ui/Button.jsx";
 import EmptyState from "../../components/ui/EmptyState.jsx";
@@ -98,9 +98,9 @@ export default function MyBookingsPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-4 min-w-0">
                     <div className="h-16 w-24 rounded-[14px] bg-[#F5F5F7] overflow-hidden shrink-0 hidden sm:flex items-center justify-center">
-                      {b.event?.bannerImage ? (
+                      {getImageUrl(b.event?.bannerImage) ? (
                         <img
-                          src={b.event.bannerImage}
+                          src={getImageUrl(b.event.bannerImage)}
                           alt={b.event.title}
                           loading="lazy"
                           decoding="async"

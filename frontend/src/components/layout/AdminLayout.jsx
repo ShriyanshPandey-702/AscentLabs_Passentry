@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { getImageUrl } from "../../utils/format.js";
 import PassEntryLogo from "../ui/PassEntryLogo.jsx";
 
 function getInitials(name = "") {
@@ -99,9 +100,9 @@ export default function AdminLayout({ title, subtitle, actions, children }) {
             to="/admin/settings"
             className="flex items-center gap-3 p-2 rounded-[12px] hover:bg-[#F5F5F7] transition-colors"
           >
-            {user?.profileImage ? (
+            {getImageUrl(user?.profileImage) ? (
               <img
-                src={user.profileImage}
+                src={getImageUrl(user.profileImage)}
                 alt={user.name}
                 decoding="async"
                 className="h-8 w-8 rounded-full object-cover shrink-0"

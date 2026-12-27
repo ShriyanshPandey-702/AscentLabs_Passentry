@@ -1,5 +1,7 @@
 const errorHandler = (err, req, res, next) => {
-    const statusCode = err.statusCode || 500;
+    const statusCode =
+        err.statusCode ||
+        (err.name === "MulterError" ? 400 : 500);
 
     res.status(statusCode).json({
         success: false,

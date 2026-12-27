@@ -11,11 +11,19 @@ import {
     eventExistsController,
     publishEventController,
     cancelEventController,
-    completeEventController
+    completeEventController,
+    uploadEventBannerController,
+    deleteEventBannerController,
+    uploadEventGalleryController,
+    deleteEventGalleryImageController
 } from "../controllers/event.controller.js";
 import protect from "../middlewares/auth.middleware.js";
 import authorizedRoles from "../middlewares/role.middleware.js";
 import validate from "../middlewares/validate.middleware.js";
+import {
+    uploadEventBanner,
+    uploadEventGallery
+} from "../middlewares/upload.middleware.js";
 import { createEventSchema, updateEventSchema } from "../validators/event.validator.js";
 
 const router = express.Router();
@@ -77,6 +85,36 @@ router.patch(
     protect,
     authorizedRoles("admin"),
     completeEventController
+);
+
+router.patch(
+    "/:eventId/banner",
+    protect,
+    authorizedRoles("admin"),
+    uploadEventBanner,
+    uploadEventBannerController
+);
+
+router.delete(
+    "/:eventId/banner",
+    protect,
+    authorizedRoles("admin"),
+    deleteEventBannerController
+);
+
+router.post(
+    "/:eventId/images",
+    protect,
+    authorizedRoles("admin"),
+    uploadEventGallery,
+    uploadEventGalleryController
+);
+
+router.delete(
+    "/:eventId/images/:imageId",
+    protect,
+    authorizedRoles("admin"),
+    deleteEventGalleryImageController
 );
 
 export default router;

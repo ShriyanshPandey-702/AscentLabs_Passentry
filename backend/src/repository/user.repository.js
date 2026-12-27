@@ -47,7 +47,7 @@ const verifyUserEmail = async (userId) => {
                 emailVerificationExpires: 1
             }
         },
-        { new: true }
+        { returnDocument: "after" }
     );
 };
 
@@ -64,7 +64,7 @@ const updateUserPassword = async (userId, hashedPassword) => {
                 passwordResetExpires: 1
             }
         },
-        { new: true }
+        { returnDocument: "after" }
     );
 };
 
@@ -74,7 +74,7 @@ const updateUser = async (userId, updateData) => {
         userId,
         { $set: updateData },
         {
-            new: true,
+            returnDocument: "after",
             runValidators: true
         }
     );

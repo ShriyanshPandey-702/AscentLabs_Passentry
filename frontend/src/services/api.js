@@ -16,8 +16,12 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
   };
 
   if (body !== undefined) {
-    options.headers["Content-Type"] = "application/json";
-    options.body = JSON.stringify(body);
+    if (typeof FormData !== "undefined" && body instanceof FormData) {
+      options.body = body;
+    } else {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
   }
 
   const res = await fetch(`${API_BASE}${path}`, options);

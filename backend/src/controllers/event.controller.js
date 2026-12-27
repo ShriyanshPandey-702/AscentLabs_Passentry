@@ -14,7 +14,11 @@ import {
     eventExistsService,
     publishEventService,
     cancelEventService,
-    completeEventService
+    completeEventService,
+    uploadEventBannerService,
+    deleteEventBannerService,
+    uploadEventGalleryService,
+    deleteEventGalleryImageService
 } from "../services/event.service.js";
 
 // Controller to create an event
@@ -137,6 +141,58 @@ const completeEventController = asyncHandler(async (req, res) => {
         .json(new ApiResponse(200, "Event completed successfully", event));
 });
 
+// Controller to upload or replace event banner image
+const uploadEventBannerController = asyncHandler(async (req, res) => {
+    const { eventId } = req.params;
+    const event = await uploadEventBannerService(
+        eventId,
+        req.user._id,
+        req.file
+    );
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, "Event banner uploaded successfully", event));
+});
+
+// Controller to remove event banner image
+const deleteEventBannerController = asyncHandler(async (req, res) => {
+    const { eventId } = req.params;
+    const event = await deleteEventBannerService(eventId, req.user._id);
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, "Event banner removed successfully", event));
+});
+
+// Controller to upload event gallery images
+const uploadEventGalleryController = asyncHandler(async (req, res) => {
+    const { eventId } = req.params;
+    const event = await uploadEventGalleryService(
+        eventId,
+        req.user._id,
+        req.files
+    );
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, "Event gallery images uploaded successfully", event));
+});
+
+// Controller to delete a single event gallery image
+const deleteEventGalleryImageController = asyncHandler(async (req, res) => {
+    const { eventId, imageId } = req.params;
+    const event = await deleteEventGalleryImageService(
+        eventId,
+        req.user._id,
+        imageId
+    );
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200, "Gallery image deleted successfully", event));
+});
+
 export {
     createEventController,
     updateEventController,
@@ -149,5 +205,9 @@ export {
     eventExistsController,
     publishEventController,
     cancelEventController,
-    completeEventController
+    completeEventController,
+    uploadEventBannerController,
+    deleteEventBannerController,
+    uploadEventGalleryController,
+    deleteEventGalleryImageController
 };

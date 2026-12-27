@@ -1,5 +1,23 @@
 import { z } from "zod";
 
+const normalizedProfileImageSchema = z
+    .union([
+        z.object({
+            url: z.union([
+                z.string().trim().url("Please enter a valid image URL"),
+                z.literal("")
+            ]),
+            publicId: z.string().trim().optional().default("")
+        }),
+        z.string().trim().url("Please enter a valid image URL"),
+        z.literal("")
+    ])
+    .transform((value) =>
+        typeof value === "string"
+            ? { url: value, publicId: "" }
+            : { url: value.url, publicId: value.publicId || "" }
+    );
+
 const updateProfileSchema = z
     .object({
         name: z
@@ -16,12 +34,7 @@ const updateProfileSchema = z
             .toLowerCase()
             .optional(),
 
-        profileImage: z
-            .union([
-                z.string().trim().url("Please enter a valid image URL"),
-                z.literal("")
-            ])
-            .optional()
+        profileImage: normalizedProfileImageSchema.optional()
     })
     .refine((data) => Object.keys(data).length > 0, {
         message: "Please provide at least one field to update"

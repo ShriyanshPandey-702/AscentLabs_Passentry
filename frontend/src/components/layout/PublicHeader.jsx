@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Menu, Search, LogOut, LayoutDashboard, Ticket, X, ArrowRight, User as UserIcon } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { eventService } from "../../services/event.service.js";
-import { formatEventDate, formatPriceFromPaise } from "../../utils/format.js";
+import { formatEventDate, formatPriceFromPaise, getImageUrl } from "../../utils/format.js";
 import { APPLE_EASE } from "../motion/AppleMotion.jsx";
 import PassEntryLogo from "../ui/PassEntryLogo.jsx";
 
@@ -199,9 +199,9 @@ export default function PublicHeader() {
                   aria-label="Account menu"
                   className="flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border border-black/10 bg-white/80 hover:bg-white transition-all duration-200 cursor-pointer"
                 >
-                  {user.profileImage ? (
+                  {getImageUrl(user.profileImage) ? (
                     <img
-                      src={user.profileImage}
+                      src={getImageUrl(user.profileImage)}
                       alt={user.name}
                       className="h-6 w-6 rounded-full object-cover shrink-0"
                     />
@@ -226,9 +226,9 @@ export default function PublicHeader() {
                         className="w-60 origin-top-right rounded-[18px] border border-black/8 bg-white shadow-lg py-2"
                       >
                         <div className="px-4 py-2.5 border-b border-black/8 flex items-center gap-3">
-                          {user.profileImage ? (
+                          {getImageUrl(user.profileImage) ? (
                             <img
-                              src={user.profileImage}
+                              src={getImageUrl(user.profileImage)}
                               alt={user.name}
                               className="h-8 w-8 rounded-full object-cover shrink-0"
                             />

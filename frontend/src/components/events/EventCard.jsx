@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Calendar, MapPin, ChevronRight } from "lucide-react";
-import { formatEventDateTime, formatPriceFromPaise } from "../../utils/format.js";
+import { formatEventDateTime, formatPriceFromPaise, getImageUrl } from "../../utils/format.js";
 import { extractPastelPaletteFromImage } from "../../utils/imageColor.js";
 import Badge from "../ui/Badge.jsx";
 
@@ -61,16 +61,17 @@ function getFallbackIndex(eventId = "", index) {
 
 export default function EventCard({ event, index }) {
   const [imagePalette, setImagePalette] = useState(null);
+  const bannerUrl = getImageUrl(event?.bannerImage);
 
   useEffect(() => {
     let active = true;
-    if (!event?.bannerImage) {
+    if (!bannerUrl) {
       setImagePalette(null);
       return;
     }
 
     const runExtract = () => {
-      extractPastelPaletteFromImage(event.bannerImage).then((res) => {
+      extractPastelPaletteFromImage(bannerUrl).then((res) => {
         if (active) setImagePalette(res);
       });
     };
@@ -88,7 +89,7 @@ export default function EventCard({ event, index }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [event?.bannerImage]);
+  }, [bannerUrl]);
 
   const isSoldOut =
     typeof event.totalCapacity === "number" &&
@@ -118,9 +119,9 @@ export default function EventCard({ event, index }) {
       <div className="relative z-10">
         <div className="px-4 pt-4">
           <div className="relative aspect-[16/10] rounded-[16px] bg-[#F5F5F7] border border-black/10 group-hover:border-[var(--hover-border)] overflow-hidden transition-colors duration-250">
-            {event.bannerImage ? (
+            {bannerUrl ? (
               <img
-                src={event.bannerImage}
+                src={bannerUrl}
                 alt={event.title}
                 loading="lazy"
                 decoding="async"

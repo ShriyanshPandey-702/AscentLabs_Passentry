@@ -4,6 +4,8 @@ import http from "http";
 import mongoose from "mongoose";
 import app from "../../src/app.js";
 import razorpay from "../../src/config/razorpay.js";
+import cloudinary from "../../src/config/cloudinary.js";
+import { Writable } from "node:stream";
 import generateToken from "../../src/utils/generateToken.js";
 import User from "../../src/models/user.model.js";
 import Event from "../../src/models/event.model.js";
@@ -28,6 +30,15 @@ if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
 }
 if (!process.env.TICKET_TOKEN_ENCRYPTION_KEY) {
     process.env.TICKET_TOKEN_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+}
+if (!process.env.CLOUDINARY_CLOUD_NAME) {
+    process.env.CLOUDINARY_CLOUD_NAME = "passentry-test-cloud";
+}
+if (!process.env.CLOUDINARY_API_KEY) {
+    process.env.CLOUDINARY_API_KEY = "test_cloudinary_api_key";
+}
+if (!process.env.CLOUDINARY_API_SECRET) {
+    process.env.CLOUDINARY_API_SECRET = "test_cloudinary_api_secret";
 }
 
 export const getIsolatedTestUri = () => {
@@ -200,4 +211,53 @@ export const installRazorpayMocks = () => {
     };
 
     return { razorpay, restore };
+};
+
+export const installCloudinaryMocks = () => {
+    const originals = {
+        uploadStream: cloudinary.uploader.upload_stream,
+        destroy: cloudinary.uploader.destroy
+    };
+
+    const uploaded = [];
+    const destroyed = [];
+    let counter = 0;
+
+    cloudinary.uploader.upload_stream = (options, cb) => {
+        const chunks = [];
+        return new Writable({
+            write(chunk, _encoding, next) {
+                chunks.push(chunk);
+                next();
+            },
+            final(done) {
+                const buf = Buffer.concat(chunks);
+                counter += 1;
+                const publicId = `${options.folder}/mock_img_${counter}`;
+                const result = {
+                    secure_url: `https://res.cloudinary.com/passentry-test-cloud/image/upload/v1/${publicId}.png`,
+                    public_id: publicId,
+                    format: "png",
+                    width: 800,
+                    height: 600,
+                    bytes: buf.length
+                };
+                uploaded.push(result);
+                cb(null, result);
+                done();
+            }
+        });
+    };
+
+    cloudinary.uploader.destroy = async (publicId, options) => {
+        destroyed.push({ publicId, options });
+        return { result: "ok" };
+    };
+
+    const restore = () => {
+        cloudinary.uploader.upload_stream = originals.uploadStream;
+        cloudinary.uploader.destroy = originals.destroy;
+    };
+
+    return { cloudinary, uploaded, destroyed, restore };
 };

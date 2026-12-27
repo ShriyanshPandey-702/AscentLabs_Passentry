@@ -1,6 +1,7 @@
 import AdminLayout from "../../components/layout/AdminLayout.jsx";
 import AccountSettingsForms from "../../components/user/AccountSettingsForms.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { getImageUrl } from "../../utils/format.js";
 import Badge from "../../components/ui/Badge.jsx";
 
 function getInitials(name = "") {
@@ -23,9 +24,9 @@ export default function AdminSettingsPage() {
       <div className="max-w-4xl space-y-6">
         <div className="rounded-[24px] bg-[#141417] text-white p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
           <div className="flex items-center gap-4 min-w-0">
-            {user?.profileImage ? (
+            {getImageUrl(user?.profileImage) ? (
               <img
-                src={user.profileImage}
+                src={getImageUrl(user.profileImage)}
                 alt={user.name}
                 decoding="async"
                 className="h-18 w-18 rounded-full object-cover border-2 border-white/20 shrink-0"

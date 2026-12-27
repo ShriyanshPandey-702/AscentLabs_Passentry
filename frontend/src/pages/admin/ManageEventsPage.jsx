@@ -21,6 +21,7 @@ import {
   formatPriceFromPaise,
   formatFillPercent,
   getFillRatio,
+  getImageUrl,
 } from "../../utils/format.js";
 import Badge from "../../components/ui/Badge.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -197,9 +198,9 @@ export default function ManageEventsPage() {
                   <div>
                     <div className="p-3.5 pb-0">
                       <div className="relative aspect-[16/9] rounded-[14px] bg-[#F5F5F7] overflow-hidden border border-black/8">
-                        {ev.bannerImage ? (
+                        {getImageUrl(ev.bannerImage) ? (
                           <img
-                            src={ev.bannerImage}
+                            src={getImageUrl(ev.bannerImage)}
                             alt={ev.title}
                             loading="lazy"
                             decoding="async"

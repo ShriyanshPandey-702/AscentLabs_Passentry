@@ -67,3 +67,15 @@ export function formatFillPercent(booked, total) {
   if (pct < 0.1) return "<0.1%";
   return `${Number(pct.toFixed(1))}%`;
 }
+
+/**
+ * Resolve an image URL cleanly whether the backend returns a string or { url, publicId }.
+ */
+export function getImageUrl(image) {
+  if (!image) return "";
+  if (typeof image === "string") return image.trim();
+  if (typeof image === "object" && typeof image.url === "string") {
+    return image.url.trim();
+  }
+  return "";
+}

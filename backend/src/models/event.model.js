@@ -23,16 +23,35 @@ const eventSchema = new mongoose.Schema(
             trim: true
         },
 
+        
         // Event images
         bannerImage: {
-            type: String,
-            default: ""
+            url: {
+                type: String,
+                default: "",
+            },
+            publicId: {
+                type: String,
+                default: "",
+            },
         },
 
         images: {
-            type: [String],
-            default: []
+            type: [
+                {
+                    url: {
+                        type: String,
+                        required: true,
+                    },
+                    publicId: {
+                        type: String,
+                        required: true,
+                    },
+                },
+            ],
+            default: [],
         },
+
 
         // Event location
         location: {

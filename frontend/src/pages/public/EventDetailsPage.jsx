@@ -4,7 +4,7 @@ import { Calendar, MapPin, Ticket, Clock, ArrowLeft, Minus, Plus } from "lucide-
 import { eventService } from "../../services/event.service.js";
 import { bookingService } from "../../services/booking.service.js";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { formatEventDateTime, formatPriceFromPaise } from "../../utils/format.js";
+import { formatEventDateTime, formatPriceFromPaise, getImageUrl } from "../../utils/format.js";
 import Button from "../../components/ui/Button.jsx";
 import Badge from "../../components/ui/Badge.jsx";
 import ErrorState from "../../components/ui/ErrorState.jsx";
@@ -97,8 +97,8 @@ export default function EventDetailsPage() {
         offset={28}
         className="rounded-[26px] border border-black/8 bg-[#F5F5F7] aspect-[16/7] max-h-[460px] mb-10"
       >
-        {event.bannerImage ? (
-          <img src={event.bannerImage} alt={event.title} decoding="async" className="w-full h-full object-cover" />
+        {getImageUrl(event.bannerImage) ? (
+          <img src={getImageUrl(event.bannerImage)} alt={event.title} decoding="async" className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#E8E8ED] text-[#86868B]">
             <Calendar className="h-10 w-10 mb-2 text-[#1D1D1F]/40" />
@@ -150,6 +150,32 @@ export default function EventDetailsPage() {
               {event.description}
             </p>
           </div>
+
+          {Array.isArray(event.images) && event.images.some((img) => getImageUrl(img)) && (
+            <div className="space-y-3">
+              <h2 className="text-xl font-bold tracking-[-0.02em] text-[#1D1D1F]">Event gallery</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {event.images.map((img, idx) => {
+                  const src = getImageUrl(img);
+                  if (!src) return null;
+                  return (
+                    <div
+                      key={img._id || src || idx}
+                      className="aspect-[16/10] rounded-[16px] bg-[#F5F5F7] border border-black/8 overflow-hidden"
+                    >
+                      <img
+                        src={src}
+                        alt={`${event.title} gallery ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="p-5 rounded-[20px] bg-white shadow-[2px_4px_14px_rgba(0,0,0,0.05)] space-y-1.5 text-sm text-[#6E6E73]">
             <div className="flex items-center gap-2 font-semibold text-[#1D1D1F]">

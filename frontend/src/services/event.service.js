@@ -40,4 +40,24 @@ export const eventService = {
 
   completeEvent: (eventId) =>
     apiRequest(`/events/${eventId}/complete`, { method: "PATCH" }),
+
+  uploadBanner: (eventId, file) => {
+    const formData = new FormData();
+    formData.append("banner", file);
+    return apiRequest(`/events/${eventId}/banner`, { method: "PATCH", body: formData });
+  },
+
+  deleteBanner: (eventId) =>
+    apiRequest(`/events/${eventId}/banner`, { method: "DELETE" }),
+
+  uploadGalleryImages: (eventId, files) => {
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append("images", file);
+    }
+    return apiRequest(`/events/${eventId}/images`, { method: "POST", body: formData });
+  },
+
+  deleteGalleryImage: (eventId, imageId) =>
+    apiRequest(`/events/${eventId}/images/${imageId}`, { method: "DELETE" }),
 };

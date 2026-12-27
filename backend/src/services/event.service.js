@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 import {
@@ -15,6 +14,18 @@ import {
     cancelEvent as cancelEventRepo,
     completeEvent as completeEventRepo
 } from "../repository/event.repository.js";
+
+import {
+    updateEventBanner as updateEventBannerRepo,
+    deleteEventBanner as deleteEventBannerRepo,
+    addEventGalleryImages as addEventGalleryImagesRepo,
+    deleteEventGalleryImage as deleteEventGalleryImageRepo
+} from "../repository/event.repository.js";
+
+import {
+    uploadImageService,
+    deleteImageService
+} from "./upload.service.js";
 
 import ApiError from "../utils/ApiError.js";
 
@@ -116,6 +127,31 @@ const getOwnedEvent = async (eventId, adminId) => {
     return event;
 };
 
+// HELPER: VALIDATE EVENT IMAGE UPLOAD PERMISSION
+const validateEventImageUpload = (event) => {
+    if (["cancelled", "completed"].includes(event.status)) {
+        throw new ApiError(
+            400,
+            "Images cannot be modified for cancelled or completed events"
+        );
+    }
+};
+
+
+const MAX_EVENT_GALLERY_IMAGES = 10;
+
+const normalizeImageValue = (image) => {
+    if (typeof image === "string") {
+        return { url: image.trim(), publicId: "" };
+    }
+    if (image && typeof image === "object") {
+        return {
+            url: typeof image.url === "string" ? image.url.trim() : "",
+            publicId: typeof image.publicId === "string" ? image.publicId.trim() : ""
+        };
+    }
+    return { url: "", publicId: "" };
+};
 
 // CREATE EVENT
 const createEventService = async (eventData, adminId) => {
@@ -129,8 +165,18 @@ const createEventService = async (eventData, adminId) => {
     // Validate event date relationships
     validateEventDates(eventData);
 
+    const payload = { ...eventData };
+
+    if (payload.bannerImage !== undefined) {
+        payload.bannerImage = normalizeImageValue(payload.bannerImage);
+    }
+
+    if (Array.isArray(payload.images)) {
+        payload.images = payload.images.map(normalizeImageValue);
+    }
+
     const event = await createEventRepo({
-        ...eventData,
+        ...payload,
 
         // These fields are controlled by the backend
         createdBy: adminId,
@@ -245,11 +291,44 @@ const updateEventByIdService = async (
     // Validate the complete set of dates
     validateEventDates(updatedDates);
 
+    const updatePayload = { ...eventData };
+    const stalePublicIds = [];
+
+    if (updatePayload.bannerImage !== undefined) {
+        const nextBanner = normalizeImageValue(updatePayload.bannerImage);
+        const existingUrl = existingEvent.bannerImage?.url || "";
+        const existingPublicId = existingEvent.bannerImage?.publicId || "";
+
+        if (nextBanner.url === existingUrl && !nextBanner.publicId && existingPublicId) {
+            updatePayload.bannerImage = {
+                url: existingUrl,
+                publicId: existingPublicId
+            };
+        } else {
+            updatePayload.bannerImage = nextBanner;
+            if (existingPublicId && existingPublicId !== nextBanner.publicId) {
+                stalePublicIds.push(existingPublicId);
+            }
+        }
+    }
+
+    if (Array.isArray(updatePayload.images)) {
+        updatePayload.images = updatePayload.images.map(normalizeImageValue);
+        const retainedIds = new Set(
+            updatePayload.images.map((img) => img.publicId).filter(Boolean)
+        );
+        for (const existingImg of existingEvent.images || []) {
+            if (existingImg.publicId && !retainedIds.has(existingImg.publicId)) {
+                stalePublicIds.push(existingImg.publicId);
+            }
+        }
+    }
+
     // Update only if the event belongs to this admin
     const updatedEvent = await updateEventByIdRepo(
         eventId,
         adminId,
-        eventData
+        updatePayload
     );
 
     if (!updatedEvent) {
@@ -257,6 +336,302 @@ const updateEventByIdService = async (
             404,
             "Event not found or you are not allowed to update it"
         );
+    }
+
+    if (stalePublicIds.length > 0) {
+        await Promise.allSettled(
+            stalePublicIds.map((id) => deleteImageService(id))
+        );
+    }
+
+    return updatedEvent;
+};
+
+// UPLOAD OR REPLACE EVENT BANNER
+const uploadEventBannerService = async (
+    eventId,
+    adminId,
+    file
+) => {
+    if (!eventId) {
+        throw new ApiError(400, "Event ID is required");
+    }
+
+    if (!file || !file.buffer) {
+        throw new ApiError(400, "Event banner image is required");
+    }
+
+    validateEventId(eventId);
+    validateAdminId(adminId);
+
+    // 1. Verify event ownership
+    const event = await getOwnedEvent(eventId, adminId);
+
+    // 2. Check event status
+    validateEventImageUpload(event);
+
+    // 3. Upload new banner to Cloudinary
+    let uploadedImage;
+
+    try {
+        uploadedImage = await uploadImageService(
+            file.buffer,
+            "passentry/events/banners"
+        );
+    } catch (error) {
+        throw new ApiError(
+            502,
+            "Failed to upload event banner"
+        );
+    }
+
+    const newBanner = {
+        url: uploadedImage.url,
+        publicId: uploadedImage.publicId
+    };
+
+    // 4. Update MongoDB
+    try {
+        const updatedEvent = await updateEventBannerRepo(
+            eventId,
+            adminId,
+            newBanner
+        );
+
+        if (!updatedEvent) {
+            throw new ApiError(
+                404,
+                "Event not found or you are not allowed to update it"
+            );
+        }
+
+        // 5. Delete previous banner only after DB update succeeds
+        const oldPublicId = event.bannerImage?.publicId;
+
+        if (oldPublicId && oldPublicId !== uploadedImage.publicId) {
+            try {
+                await deleteImageService(oldPublicId);
+            } catch (error) {
+                // The new banner is already saved.
+                // Log cleanup failure for later retry.
+                console.error(
+                    "Failed to delete previous event banner:",
+                    error.message
+                );
+            }
+        }
+
+        return updatedEvent;
+
+    } catch (error) {
+        // Remove newly uploaded image if database update fails
+        try {
+            await deleteImageService(uploadedImage.publicId);
+        } catch (cleanupError) {
+            console.error(
+                "Failed to clean up newly uploaded banner:",
+                cleanupError.message
+            );
+        }
+
+        throw error;
+    }
+};
+
+// DELETE EVENT BANNER
+const deleteEventBannerService = async (eventId, adminId) => {
+    if (!eventId) {
+        throw new ApiError(400, "Event ID is required");
+    }
+
+    validateEventId(eventId);
+    validateAdminId(adminId);
+
+    const event = await getOwnedEvent(eventId, adminId);
+
+    validateEventImageUpload(event);
+
+    const oldPublicId = event.bannerImage?.publicId;
+
+    const updatedEvent = await deleteEventBannerRepo(eventId, adminId);
+
+    if (!updatedEvent) {
+        throw new ApiError(
+            404,
+            "Event not found or you are not allowed to update it"
+        );
+    }
+
+    if (oldPublicId) {
+        try {
+            await deleteImageService(oldPublicId);
+        } catch (error) {
+            console.error(
+                "Failed to delete event banner from Cloudinary:",
+                error.message
+            );
+        }
+    }
+
+    return updatedEvent;
+};
+
+// UPLOAD EVENT GALLERY IMAGES
+const uploadEventGalleryService = async (
+    eventId,
+    adminId,
+    files
+) => {
+    if (!eventId) {
+        throw new ApiError(400, "Event ID is required");
+    }
+
+    if (!Array.isArray(files) || files.length === 0) {
+        throw new ApiError(400, "Gallery images are required");
+    }
+
+    validateEventId(eventId);
+    validateAdminId(adminId);
+
+    // 1. Verify event ownership
+    const event = await getOwnedEvent(eventId, adminId);
+
+    // 2. Check event status
+    validateEventImageUpload(event);
+
+    // 3. Enforce maximum gallery size per event
+    const currentCount = Array.isArray(event.images) ? event.images.length : 0;
+    if (currentCount + files.length > MAX_EVENT_GALLERY_IMAGES) {
+        throw new ApiError(
+            400,
+            `Maximum ${MAX_EVENT_GALLERY_IMAGES} gallery images allowed per event (currently ${currentCount})`
+        );
+    }
+
+    // 4. Upload images to Cloudinary cleanly, rolling back partial uploads on failure
+    const uploadResults = await Promise.allSettled(
+        files.map((file) =>
+            uploadImageService(
+                file.buffer,
+                "passentry/events/gallery"
+            )
+        )
+    );
+
+    const uploadedImages = uploadResults
+        .filter((item) => item.status === "fulfilled")
+        .map((item) => item.value);
+
+    const hasFailures = uploadResults.some(
+        (item) => item.status === "rejected"
+    );
+
+    if (hasFailures) {
+        await Promise.allSettled(
+            uploadedImages.map((image) =>
+                deleteImageService(image.publicId)
+            )
+        );
+
+        throw new ApiError(
+            502,
+            "Failed to upload event gallery images"
+        );
+    }
+
+    const galleryImages = uploadedImages.map((image) => ({
+        url: image.url,
+        publicId: image.publicId
+    }));
+
+    // 4. Save images in MongoDB
+    try {
+        const updatedEvent = await addEventGalleryImagesRepo(
+            eventId,
+            adminId,
+            galleryImages
+        );
+
+        if (!updatedEvent) {
+            throw new ApiError(
+                404,
+                "Event not found or you are not allowed to update it"
+            );
+        }
+
+        return updatedEvent;
+
+    } catch (error) {
+        // Clean up uploaded Cloudinary images if DB update fails
+        await Promise.allSettled(
+            uploadedImages.map((image) =>
+                deleteImageService(image.publicId)
+            )
+        );
+
+        throw error;
+    }
+};
+
+// DELETE EVENT GALLERY IMAGE
+const deleteEventGalleryImageService = async (
+    eventId,
+    adminId,
+    imageId
+) => {
+    if (!eventId || !imageId) {
+        throw new ApiError(
+            400,
+            "Event ID and image ID are required"
+        );
+    }
+
+    validateEventId(eventId);
+    validateAdminId(adminId);
+
+    if (!mongoose.Types.ObjectId.isValid(imageId)) {
+        throw new ApiError(400, "Invalid image ID");
+    }
+
+    // 1. Verify event ownership
+    const event = await getOwnedEvent(eventId, adminId);
+
+    // 2. Check event status
+    validateEventImageUpload(event);
+
+    // 3. Find the requested gallery image
+    const image = event.images.id(imageId);
+
+    if (!image) {
+        throw new ApiError(404, "Gallery image not found");
+    }
+
+    const publicId = image.publicId;
+
+    // 4. Remove image reference from MongoDB
+    const updatedEvent = await deleteEventGalleryImageRepo(
+        eventId,
+        adminId,
+        imageId
+    );
+
+    if (!updatedEvent) {
+        throw new ApiError(
+            404,
+            "Event or gallery image not found"
+        );
+    }
+
+    // 5. Delete Cloudinary image after DB update succeeds
+    if (publicId) {
+        try {
+            await deleteImageService(publicId);
+        } catch (error) {
+            console.error(
+                "Failed to delete gallery image from Cloudinary:",
+                error.message
+            );
+        }
     }
 
     return updatedEvent;
@@ -306,6 +681,22 @@ const deleteEventByIdService = async (eventId, adminId) => {
         throw new ApiError(
             404,
             "Event not found or you are not allowed to delete it"
+        );
+    }
+
+    // Best-effort cleanup of Cloudinary assets associated with the deleted event
+    const publicIds = [];
+    if (existingEvent.bannerImage?.publicId) {
+        publicIds.push(existingEvent.bannerImage.publicId);
+    }
+    for (const img of existingEvent.images || []) {
+        if (img.publicId) {
+            publicIds.push(img.publicId);
+        }
+    }
+    if (publicIds.length > 0) {
+        await Promise.allSettled(
+            publicIds.map((publicId) => deleteImageService(publicId))
         );
     }
 
@@ -519,5 +910,9 @@ export {
     eventExistsService,
     publishEventService,
     cancelEventService,
-    completeEventService
+    completeEventService,
+    uploadEventBannerService,
+    deleteEventBannerService,
+    uploadEventGalleryService,
+    deleteEventGalleryImageService
 };
