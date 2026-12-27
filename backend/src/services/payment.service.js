@@ -25,6 +25,11 @@ import {
     updateBookingStatus
 } from "../repository/booking.repository.js";
 
+import {
+    generateTicketsForBookingService,
+    invalidateTicketsOnRefundService,
+} from "./ticket.service.js";
+
 const STALE_PENDING_RESERVATION_MS = 30 * 1000;
 const PENDING_ORDER_WAIT_ATTEMPTS = 15;
 const PENDING_ORDER_WAIT_MS = 100;
@@ -426,6 +431,11 @@ const finalizeCapturedPaymentService = async (
                 message:
                     "Payment captured and booking confirmed successfully"
             };
+
+            await generateTicketsForBookingService(
+                updatedBooking,
+                session
+            );
         });
 
         return result;
@@ -989,6 +999,13 @@ const finalizeRefundEventService = async (
                         : "partially_refunded";
 
                 await currentPayment.save({ session });
+
+                if (currentPayment.status === "refunded") {
+                    await invalidateTicketsOnRefundService(
+                        currentPayment,
+                        session
+                    );
+                }
 
                 result = {
                     success: true,

@@ -2,6 +2,13 @@ import mongoose from "mongoose";
 
 const ticketSchema = new mongoose.Schema(
     {
+        ticketId: {
+            type: String,
+            required: true,
+            unique: true,
+            trim: true
+        },
+
         booking: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Booking",
@@ -20,11 +27,27 @@ const ticketSchema = new mongoose.Schema(
             required: true
         },
 
-        ticketToken: {
+        attendeeIndex: {
+            type: Number,
+            required: true,
+            min: 1,
+            validate: {
+                validator: Number.isInteger,
+                message: "Attendee index must be a whole number"
+            }
+        },
+
+        ticketTokenHash: {
             type: String,
             required: true,
             unique: true,
             select: false
+        },
+
+        encryptedToken: {
+            type: String,
+            required: true,
+            select: false,
         },
 
         ticketStatus: {
@@ -41,6 +64,12 @@ const ticketSchema = new mongoose.Schema(
         checkedInAt: {
             type: Date,
             default: null
+        },
+
+        checkedInBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
         }
     },
     {
@@ -48,7 +77,14 @@ const ticketSchema = new mongoose.Schema(
     }
 );
 
-ticketSchema.index({ booking: 1 });
+// Prevent duplicate tickets for the same attendee in a booking.
+ticketSchema.index(
+    { booking: 1, attendeeIndex: 1 },
+    { unique: true }
+);
+
+// Useful for retrieving tickets.
+ticketSchema.index({ user: 1, createdAt: -1 });
 ticketSchema.index({ event: 1, ticketStatus: 1 });
 
 const Ticket = mongoose.model("Ticket", ticketSchema);

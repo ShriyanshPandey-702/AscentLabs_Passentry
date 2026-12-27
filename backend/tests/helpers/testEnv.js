@@ -10,6 +10,7 @@ import Event from "../../src/models/event.model.js";
 import Booking from "../../src/models/booking.model.js";
 import Payment from "../../src/models/payment.model.js";
 import WebhookEvent from "../../src/models/webhookEvent.model.js";
+import Ticket from "../../src/models/ticket.model.js";
 import { createBookingService } from "../../src/services/booking.service.js";
 
 // Ensure deterministic test secrets exist when running locally or in CI without real secrets
@@ -24,6 +25,9 @@ if (!process.env.RAZORPAY_KEY_SECRET) {
 }
 if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
     process.env.RAZORPAY_WEBHOOK_SECRET = "whsec_test_passentry_audit";
+}
+if (!process.env.TICKET_TOKEN_ENCRYPTION_KEY) {
+    process.env.TICKET_TOKEN_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 }
 
 export const getIsolatedTestUri = () => {
@@ -52,7 +56,8 @@ export const connectTestDb = async () => {
         Event.syncIndexes(),
         Booking.syncIndexes(),
         Payment.syncIndexes(),
-        WebhookEvent.syncIndexes()
+        WebhookEvent.syncIndexes(),
+        Ticket.syncIndexes()
     ]);
 };
 
@@ -60,6 +65,7 @@ export const clearTestDb = async () => {
     assertTestDb();
     await Promise.all([
         WebhookEvent.deleteMany({}),
+        Ticket.deleteMany({}),
         Payment.deleteMany({}),
         Booking.deleteMany({}),
         Event.deleteMany({}),
