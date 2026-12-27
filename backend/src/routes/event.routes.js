@@ -32,6 +32,15 @@ const router = express.Router();
 router.get("/", getEventsWithPaginationController);
 router.get("/all", getAllEventsController);
 router.get("/published", getPublishedEventsController);
+
+// Admin route placed before dynamic :eventId route
+router.get(
+    "/admin/my-events",
+    protect,
+    authorizedRoles("admin"),
+    getEventsByAdminController
+);
+
 router.get("/:eventId/exists", eventExistsController);
 router.get("/:eventId", getEventController);
 
@@ -42,13 +51,6 @@ router.post(
     authorizedRoles("admin"),
     validate(createEventSchema),
     createEventController
-);
-
-router.get(
-    "/admin/my-events",
-    protect,
-    authorizedRoles("admin"),
-    getEventsByAdminController
 );
 
 router.put(

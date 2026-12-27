@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Calendar, MapPin, CreditCard, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, CreditCard, CheckCircle2, Clock, XCircle, QrCode } from "lucide-react";
 import { bookingService } from "../../services/booking.service.js";
 import { eventService } from "../../services/event.service.js";
 import { paymentService } from "../../services/payment.service.js";
+import { ticketService } from "../../services/ticket.service.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { formatEventDateTime, formatPriceFromPaise } from "../../utils/format.js";
 import Badge from "../../components/ui/Badge.jsx";
@@ -25,6 +26,11 @@ export default function BookingDetailsPage() {
   const [actionError, setActionError] = useState("");
   const [actionSuccess, setActionSuccess] = useState("");
   const [cancelReason, setCancelReason] = useState("");
+  const [tickets, setTickets] = useState([]);
+  const [ticketsLoading, setTicketsLoading] = useState(false);
+  const [qrByTicketId, setQrByTicketId] = useState({});
+  const [qrLoadingId, setQrLoadingId] = useState("");
+  const [qrError, setQrError] = useState("");
 
   const loadBooking = useCallback(async () => {
     setLoading(true);
@@ -44,12 +50,54 @@ export default function BookingDetailsPage() {
           setEvent(null);
         }
       }
+
+      if (b?.status === "confirmed") {
+        setTicketsLoading(true);
+        try {
+          const tRes = await ticketService.getMyTickets({ page: 1, limit: 50 });
+          const allUserTickets = tRes.data?.tickets || [];
+          const matching = allUserTickets
+            .filter((t) => (t.booking?.bookingId || t.booking) === b.bookingId)
+            .sort((a, c) => (a.attendeeIndex || 0) - (c.attendeeIndex || 0));
+          setTickets(matching);
+        } catch {
+          setTickets([]);
+        } finally {
+          setTicketsLoading(false);
+        }
+      } else {
+        setTickets([]);
+      }
     } catch (err) {
       setError(err.message || "Booking not found.");
     } finally {
       setLoading(false);
     }
   }, [bookingId]);
+
+  const handleLoadQR = async (ticketId) => {
+    if (qrByTicketId[ticketId]) {
+      setQrByTicketId((prev) => {
+        const next = { ...prev };
+        delete next[ticketId];
+        return next;
+      });
+      return;
+    }
+
+    setQrError("");
+    setQrLoadingId(ticketId);
+    try {
+      const res = await ticketService.getTicketQR(ticketId);
+      if (res.data?.qrCode) {
+        setQrByTicketId((prev) => ({ ...prev, [ticketId]: res.data.qrCode }));
+      }
+    } catch (err) {
+      setQrError(err.message || "Unable to generate QR code for this ticket.");
+    } finally {
+      setQrLoadingId("");
+    }
+  };
 
   useEffect(() => {
     loadBooking();
@@ -224,11 +272,92 @@ export default function BookingDetailsPage() {
           </div>
 
           {isConfirmed && (
-            <div className="p-4 rounded-[16px] border border-[#00802B]/20 bg-[#00802B]/5 text-sm text-[#1D1D1F] space-y-1">
-              <p className="font-semibold text-[#00802B]">Booking confirmed</p>
-              <p className="text-xs text-[#6E6E73]">
-                Present booking reference <span className="font-mono font-semibold text-[#1D1D1F]">{booking.bookingId}</span> at the venue entrance.
-              </p>
+            <div className="space-y-4">
+              <div className="p-4 rounded-[16px] border border-[#00802B]/20 bg-[#00802B]/5 text-sm text-[#1D1D1F] space-y-1">
+                <p className="font-semibold text-[#00802B]">Booking confirmed</p>
+                <p className="text-xs text-[#6E6E73]">
+                  Present your attendee QR pass or booking reference{" "}
+                  <span className="font-mono font-semibold text-[#1D1D1F]">{booking.bookingId}</span> at the venue entrance.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[#1D1D1F]">Attendee Passes</h2>
+                  {ticketsLoading && (
+                    <span className="text-xs text-[#6E6E73]">Loading passes...</span>
+                  )}
+                </div>
+
+                {qrError && (
+                  <div className="p-3 rounded-[12px] bg-[#D70015]/10 border border-[#D70015]/20 text-xs text-[#D70015]">
+                    {qrError}
+                  </div>
+                )}
+
+                {tickets.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {tickets.map((t) => {
+                      const qrSrc = qrByTicketId[t.ticketId];
+                      const statusStyle =
+                        t.ticketStatus === "active"
+                          ? "confirmed"
+                          : t.ticketStatus === "used"
+                          ? "completed"
+                          : "cancelled";
+                      return (
+                        <div
+                          key={t.ticketId}
+                          className="rounded-[18px] border border-black/10 bg-[#FBFBFD] p-4 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold text-[#1D1D1F]">
+                                Attendee #{t.attendeeIndex}
+                              </p>
+                              <p className="text-[11px] font-mono text-[#6E6E73]">{t.ticketId}</p>
+                            </div>
+                            <Badge status={statusStyle}>{t.ticketStatus}</Badge>
+                          </div>
+
+                          {qrSrc && (
+                            <div className="rounded-[14px] bg-white border border-black/8 p-3 flex flex-col items-center gap-2">
+                              <img
+                                src={qrSrc}
+                                alt={`QR Code for ${t.ticketId}`}
+                                className="w-44 h-44 object-contain"
+                              />
+                              <p className="text-[11px] text-[#6E6E73]">
+                                Scan at venue gate
+                              </p>
+                            </div>
+                          )}
+
+                          {t.ticketStatus === "active" ? (
+                            <Button
+                              type="button"
+                              variant={qrSrc ? "outline" : "primary"}
+                              size="sm"
+                              loading={qrLoadingId === t.ticketId}
+                              onClick={() => handleLoadQR(t.ticketId)}
+                              className="w-full"
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                              {qrSrc ? "Hide QR Pass" : "Show QR Pass"}
+                            </Button>
+                          ) : (
+                            <p className="text-[11px] text-[#6E6E73]">
+                              {t.ticketStatus === "used" && t.checkedInAt
+                                ? `Checked in ${formatEventDateTime(t.checkedInAt)}`
+                                : `Pass status: ${t.ticketStatus}`}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

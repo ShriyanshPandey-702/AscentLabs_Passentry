@@ -85,6 +85,9 @@ const validateEventDates = (eventData) => {
 };
 
 
+const escapeRegex = (value) =>
+    String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 // HELPER: BUILD PUBLIC EVENT FILTER
 const buildPublicEventFilter = (query = {}) => {
 
@@ -92,18 +95,27 @@ const buildPublicEventFilter = (query = {}) => {
         status: "published"
     };
 
-    if (query.category) {
-        filter.category = query.category;
-    }
-
-    if (query.city) {
-        filter["location.city"] = query.city;
-    }
-
-    if (query.search) {
-        filter.$text = {
-            $search: query.search
+    if (typeof query.category === "string" && query.category.trim()) {
+        filter.category = {
+            $regex: new RegExp(`^${escapeRegex(query.category.trim())}$`, "i")
         };
+    }
+
+    if (typeof query.city === "string" && query.city.trim()) {
+        filter["location.city"] = {
+            $regex: new RegExp(escapeRegex(query.city.trim()), "i")
+        };
+    }
+
+    if (typeof query.search === "string" && query.search.trim()) {
+        const searchRegex = new RegExp(escapeRegex(query.search.trim()), "i");
+        filter.$or = [
+            { title: searchRegex },
+            { description: searchRegex },
+            { category: searchRegex },
+            { "location.city": searchRegex },
+            { "location.venue": searchRegex }
+        ];
     }
 
     return filter;

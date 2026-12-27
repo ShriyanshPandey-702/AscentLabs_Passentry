@@ -6,4 +6,10 @@ export const paymentService = {
 
   verifyPayment: (payload) =>
     apiRequest("/payment/verify", { method: "POST", body: payload }),
+
+  getBookingPayments: (bookingId) =>
+    apiRequest(`/payment/booking/${encodeURIComponent(bookingId)}`),
+
+  initiateRefund: (payload) =>
+    apiRequest("/payment/refund", { method: "POST", body: payload }),
 };

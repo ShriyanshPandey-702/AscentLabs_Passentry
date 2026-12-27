@@ -1,9 +1,10 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search, Ticket, CheckCircle2, Clock } from "lucide-react";
+import { Search, Ticket, CheckCircle2, Clock, RotateCcw, X } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout.jsx";
 import { bookingService } from "../../services/booking.service.js";
 import { eventService } from "../../services/event.service.js";
+import { paymentService } from "../../services/payment.service.js";
 import { formatEventDateTime, formatPriceFromPaise } from "../../utils/format.js";
 import Badge from "../../components/ui/Badge.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -33,6 +34,67 @@ export default function ManageBookingsPage() {
   const [pagination, setPagination] = useState({ currentPage: 1, totalPages: 1, totalBookings: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Refund & payment inspection modal state
+  const [inspectBooking, setInspectBooking] = useState(null);
+  const [paymentInfo, setPaymentInfo] = useState(null);
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [refundAmountRupees, setRefundAmountRupees] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [refundSubmitting, setRefundSubmitting] = useState(false);
+  const [refundError, setRefundError] = useState("");
+  const [refundSuccess, setRefundSuccess] = useState("");
+
+  const openPaymentModal = async (booking) => {
+    setInspectBooking(booking);
+    setPaymentInfo(null);
+    setRefundAmountRupees("");
+    setRefundReason("");
+    setRefundError("");
+    setRefundSuccess("");
+    setPaymentLoading(true);
+    try {
+      const res = await paymentService.getBookingPayments(booking.bookingId);
+      setPaymentInfo(res.data || null);
+    } catch (err) {
+      setRefundError(err.message || "Unable to fetch payment details.");
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
+  const handleRefundSubmit = async (e) => {
+    e.preventDefault();
+    if (!inspectBooking) return;
+    setRefundError("");
+    setRefundSuccess("");
+
+    const payload = {
+      bookingId: inspectBooking.bookingId,
+      reason: refundReason.trim() || "Admin-initiated refund",
+    };
+
+    if (refundAmountRupees.trim()) {
+      const paise = Math.round(Number(refundAmountRupees) * 100);
+      if (!Number.isInteger(paise) || paise <= 0) {
+        return setRefundError("Enter a valid positive refund amount in INR.");
+      }
+      payload.amount = paise;
+    }
+
+    setRefundSubmitting(true);
+    try {
+      const res = await paymentService.initiateRefund(payload);
+      setRefundSuccess(res.message || "Refund initiated cleanly.");
+      const updated = await paymentService.getBookingPayments(inspectBooking.bookingId);
+      setPaymentInfo(updated.data || null);
+      setRefundAmountRupees("");
+    } catch (err) {
+      setRefundError(err.errors?.[0]?.message || err.message || "Unable to initiate refund.");
+    } finally {
+      setRefundSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     eventService
@@ -205,6 +267,7 @@ export default function ManageBookingsPage() {
                   <th className="px-6 py-3 font-semibold">Amount</th>
                   <th className="px-6 py-3 font-semibold">Status</th>
                   <th className="px-6 py-3 font-semibold">Created</th>
+                  <th className="px-6 py-3 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/6">
@@ -224,6 +287,20 @@ export default function ManageBookingsPage() {
                     <td className="px-6 py-3.5 font-medium">{formatPriceFromPaise(b.finalAmount)}</td>
                     <td className="px-6 py-3.5"><Badge status={b.status}>{b.status}</Badge></td>
                     <td className="px-6 py-3.5 text-xs text-[#6E6E73]">{formatEventDateTime(b.createdAt)}</td>
+                    <td className="px-6 py-3.5 text-right">
+                      {b.status === "confirmed" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openPaymentModal(b)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Payment / Refund
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-[#86868B]">—</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -243,6 +320,101 @@ export default function ManageBookingsPage() {
               </Button>
             </div>
           )}
+        </div>
+      )}
+
+      {inspectBooking && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-[24px] bg-white p-6 space-y-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-black/8 pb-3">
+              <div>
+                <p className="text-xs font-mono text-[#0071E3]">{inspectBooking.bookingId}</p>
+                <h2 className="text-lg font-bold text-[#1D1D1F]">Payment &amp; Refund Controls</h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setInspectBooking(null)}
+                className="p-1.5 rounded-full hover:bg-[#F5F5F7] text-[#6E6E73] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {paymentLoading ? (
+              <p className="text-sm text-[#6E6E73]">Loading Razorpay payment records...</p>
+            ) : (
+              <>
+                {refundError && (
+                  <div className="p-3 rounded-[12px] bg-[#D70015]/10 border border-[#D70015]/20 text-xs text-[#D70015]">
+                    {refundError}
+                  </div>
+                )}
+                {refundSuccess && (
+                  <div className="p-3 rounded-[12px] bg-[#00802B]/10 border border-[#00802B]/20 text-xs text-[#00802B]">
+                    {refundSuccess}
+                  </div>
+                )}
+
+                <div className="space-y-2.5 max-h-48 overflow-y-auto">
+                  {(paymentInfo?.payments || []).map((p) => (
+                    <div key={p._id} className="rounded-[14px] bg-[#F5F5F7] p-3.5 text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-semibold text-[#1D1D1F]">{p.razorpayPaymentId || p.razorpayOrderId}</span>
+                        <Badge status={p.status === "captured" ? "confirmed" : p.status === "refunded" ? "cancelled" : "pending"}>
+                          {p.status}
+                        </Badge>
+                      </div>
+                      <p className="text-[#6E6E73]">
+                        Paid {formatPriceFromPaise(p.amount)} · Refunded {formatPriceFromPaise(p.refundedAmount || 0)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {(paymentInfo?.payments || []).some((p) => ["captured", "partially_refunded"].includes(p.status)) && (
+                  <form onSubmit={handleRefundSubmit} className="space-y-3 pt-2 border-t border-black/8">
+                    <div>
+                      <label htmlFor="rfnd-amt" className="block text-xs font-medium text-[#1D1D1F] mb-1">
+                        Refund amount in ₹ INR (leave blank for full remaining refund)
+                      </label>
+                      <input
+                        id="rfnd-amt"
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        value={refundAmountRupees}
+                        onChange={(e) => setRefundAmountRupees(e.target.value)}
+                        placeholder={`Max ${formatPriceFromPaise(inspectBooking.finalAmount)}`}
+                        className="w-full px-3.5 py-2 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="rfnd-reason" className="block text-xs font-medium text-[#1D1D1F] mb-1">
+                        Refund reason
+                      </label>
+                      <input
+                        id="rfnd-reason"
+                        type="text"
+                        value={refundReason}
+                        onChange={(e) => setRefundReason(e.target.value)}
+                        placeholder="Customer request or event adjustment"
+                        className="w-full px-3.5 py-2 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-1">
+                      <Button type="button" variant="outline" size="sm" onClick={() => setInspectBooking(null)}>
+                        Close
+                      </Button>
+                      <Button type="submit" size="sm" loading={refundSubmitting}>
+                        Initiate Refund
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
     </AdminLayout>

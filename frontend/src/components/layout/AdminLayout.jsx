@@ -5,6 +5,7 @@ import {
   Calendar,
   PlusCircle,
   Ticket,
+  QrCode,
   Settings,
   LogOut,
   Menu,
@@ -62,6 +63,10 @@ export default function AdminLayout({ title, subtitle, actions, children }) {
           <NavLink to="/admin/bookings" onClick={() => setDrawerOpen(false)} className={linkClass}>
             <Ticket className="h-4 w-4 shrink-0" />
             Manage Bookings
+          </NavLink>
+          <NavLink to="/admin/verify-ticket" onClick={() => setDrawerOpen(false)} className={linkClass}>
+            <QrCode className="h-4 w-4 shrink-0" />
+            Gate Check-In
           </NavLink>
         </div>
       </div>

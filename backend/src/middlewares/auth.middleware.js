@@ -10,10 +10,15 @@ const protect = asyncHandler(async(req, res, next) => {
         throw new ApiError(401, "Please Login First");
     }
 
-    const decodedToken = jwt.verify(
-        token, 
-        process.env.JWT_SECRET
-    );
+    let decodedToken;
+    try {
+        decodedToken = jwt.verify(
+            token,
+            process.env.JWT_SECRET
+        );
+    } catch {
+        throw new ApiError(401, "Invalid or expired token");
+    }
 
     const user = await User.findById(decodedToken.id).select('-password');
 

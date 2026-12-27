@@ -21,6 +21,11 @@ export default function ExploreEventsPage() {
   const category = categoryParam ? decodeURIComponent(categoryParam) : searchParams.get("category") || "";
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
 
+  useEffect(() => {
+    setSearchInput(searchParams.get("search") || "");
+    setCityInput(searchParams.get("city") || "");
+  }, [searchParams]);
+
   const [events, setEvents] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
   const [totalEvents, setTotalEvents] = useState(0);

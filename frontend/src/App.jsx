@@ -26,6 +26,7 @@ import ManageEventsPage from "./pages/admin/ManageEventsPage.jsx";
 import EventFormPage from "./pages/admin/EventFormPage.jsx";
 import ManageBookingsPage from "./pages/admin/ManageBookingsPage.jsx";
 import AdminSettingsPage from "./pages/admin/AdminSettingsPage.jsx";
+import VerifyTicketPage from "./pages/admin/VerifyTicketPage.jsx";
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -197,6 +198,14 @@ function AnimatedRoutes() {
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
             <ManageBookingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/verify-ticket"
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <VerifyTicketPage />
           </ProtectedRoute>
         }
       />

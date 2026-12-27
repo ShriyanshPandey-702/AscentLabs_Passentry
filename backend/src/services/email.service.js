@@ -1,8 +1,16 @@
 import transporter from "../config/mail.js";
 
+const getFrontendBaseUrl = () => {
+    const raw =
+        process.env.FRONTEND_URL ||
+        process.env.CLIENT_URL ||
+        "http://localhost:5173";
+    return raw.replace(/\/+$/, "");
+};
+
 const sendVerificationEmail = async (email, token) => {
     const verificationUrl =
-        `${process.env.CLIENT_URL}/verify-email/${token}`;
+        `${getFrontendBaseUrl()}/verify-email/${token}`;
 
     await transporter.sendMail({
         from: `"PassEntry" <${process.env.EMAIL_USER}>`,
@@ -28,7 +36,7 @@ const sendVerificationEmail = async (email, token) => {
 const sendPasswordResetEmail = async (email, token) => {
 
     const resetUrl =
-        `${process.env.FRONTEND_URL}/reset-password/${token}`;
+        `${getFrontendBaseUrl()}/reset-password/${token}`;
 
     await transporter.sendMail({
         from: `"PassEntry" <${process.env.EMAIL_USER}>`,
