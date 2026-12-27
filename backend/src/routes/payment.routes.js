@@ -2,7 +2,9 @@ import express from "express";
 
 import {
     createPaymentOrderController,
-    verifyPaymentController
+    verifyPaymentController,
+    initiateRefundController,
+    getBookingPaymentsController
 } from "../controllers/payment.controller.js";
 
 import protect from "../middlewares/auth.middleware.js";
@@ -11,7 +13,8 @@ import validate from "../middlewares/validate.middleware.js";
 
 import {
     createPaymentOrderSchema,
-    verifyPaymentSchema
+    verifyPaymentSchema,
+    refundPaymentSchema
 } from "../validators/payment.validator.js";
 
 import {
@@ -24,27 +27,17 @@ import verifyRazorpayWebhookSignature
 const router = express.Router();
 
 // Razorpay Webhook
-// No JWT authentication here.
-// Signature verification will protect this endpoint.
+// Public endpoint protected by raw-body HMAC-SHA256 signature verification.
 router.post(
     "/webhook",
     verifyRazorpayWebhookSignature,
-    razorpayWebhookController,
-    (req, res) => {
-        // Signature is valid, but event processing
-        // will be implemented in the next step.
-
-        return res.status(501).json({
-            success: false,
-            message: "Webhook signature verified. Event processing is not implemented yet."
-        });
-    }
+    razorpayWebhookController
 );
 
 // All remaining payment routes require authentication
 router.use(protect);
 
-// Create Razorpay Order
+// User: Create Razorpay Order
 router.post(
     "/create-order",
     authorizedRoles("user"),
@@ -52,12 +45,27 @@ router.post(
     createPaymentOrderController
 );
 
-// Verify Razorpay Payment
+// User: Verify Razorpay Payment
 router.post(
     "/verify",
     authorizedRoles("user"),
     validate(verifyPaymentSchema),
     verifyPaymentController
+);
+
+// Admin: Initiate full or partial refund for a booking payment
+router.post(
+    "/refund",
+    authorizedRoles("admin"),
+    validate(refundPaymentSchema),
+    initiateRefundController
+);
+
+// Admin: Inspect payment and refund records for a booking
+router.get(
+    "/booking/:bookingId",
+    authorizedRoles("admin"),
+    getBookingPaymentsController
 );
 
 export default router;

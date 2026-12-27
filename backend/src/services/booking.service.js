@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import { randomBytes } from "crypto";
 
@@ -287,9 +286,10 @@ const expireBookingService = async (bookingId) => {
             }
 
             // 3. Check expiry time
+            const now = new Date();
             if (
                 !booking.expiresAt ||
-                booking.expiresAt > new Date()
+                booking.expiresAt > now
             ) {
                 throw new ApiError(
                     400,
@@ -297,7 +297,7 @@ const expireBookingService = async (bookingId) => {
                 );
             }
 
-            // 4. Update booking status
+            // 4. Update booking status atomically with expiry guard
             expiredBooking = await updateBookingStatus(
                 bookingId,
                 "pending",
@@ -305,7 +305,8 @@ const expireBookingService = async (bookingId) => {
                     status: "expired",
                     expiresAt: null
                 },
-                session
+                session,
+                { expiresAt: { $ne: null, $lte: now } }
             );
 
             if (!expiredBooking) {

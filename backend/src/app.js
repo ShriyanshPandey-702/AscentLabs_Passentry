@@ -15,7 +15,7 @@ const app = express();
 app.use(helmet());
 
 app.use(cors({
-    origin: process.env.FRONTEND_URL,
+    origin: process.env.FRONTEND_URL || process.env.CLIENT_URL,
     credentials: true
 }));
 

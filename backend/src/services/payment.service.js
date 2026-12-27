@@ -7,13 +7,49 @@ import {
     createPayment,
     findPaymentById,
     findPaymentByOrderId,
+    findPaymentByRefundId,
     findPendingPaymentByBookingId,
-    updatePaymentStatus
+    findAllPaymentsByBookingId,
+    findRefundablePaymentsByBookingId,
+    updatePaymentById,
+    updatePaymentStatus,
+    deleteUnissuedPendingReservation,
+    deleteStaleUnissuedPendingReservation,
+    reserveRefundSlot,
+    attachRazorpayRefundId,
+    releaseRefundSlot
 } from "../repository/payment.repository.js";
 import {
     findUserBooking,
+    findBookingByBookingId,
     updateBookingStatus
 } from "../repository/booking.repository.js";
+
+const STALE_PENDING_RESERVATION_MS = 30 * 1000;
+const PENDING_ORDER_WAIT_ATTEMPTS = 15;
+const PENDING_ORDER_WAIT_MS = 100;
+const REFUND_LOCK_STALE_MS = 60 * 1000;
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const formatOrderResponse = (paymentDoc, bookingId) => ({
+    paymentId: paymentDoc._id,
+    bookingId,
+    razorpayOrderId: paymentDoc.razorpayOrderId,
+    amount: paymentDoc.amount,
+    currency: paymentDoc.currency,
+    keyId: process.env.RAZORPAY_KEY_ID
+});
+
+const getInFlightRefundAmount = (paymentDoc) => {
+    if (!Array.isArray(paymentDoc?.refunds)) {
+        return 0;
+    }
+
+    return paymentDoc.refunds.reduce((sum, item) => {
+        return item.status === "pending" ? sum + item.amount : sum;
+    }, 0);
+};
 
 // Create a Razorpay order for an existing booking
 const createPaymentOrderService = async (bookingId, userId) => {
@@ -35,30 +71,112 @@ const createPaymentOrderService = async (bookingId, userId) => {
         throw new ApiError(400, "Booking has expired");
     }
 
-    // 4. Reuse existing pending Razorpay order if one already exists
-    const existingPendingPayment = await findPendingPaymentByBookingId(
-        booking._id
-    );
-
-    if (existingPendingPayment && existingPendingPayment.razorpayOrderId) {
-        return {
-            paymentId: existingPendingPayment._id,
-            bookingId: booking.bookingId,
-            razorpayOrderId: existingPendingPayment.razorpayOrderId,
-            amount: existingPendingPayment.amount,
-            currency: existingPendingPayment.currency,
-            keyId: process.env.RAZORPAY_KEY_ID
-        };
-    }
-
-    // 5. Get amount from database, never from frontend
+    // 4. Validate server-side booking amount in paise
     const amount = booking.finalAmount;
 
     if (!Number.isSafeInteger(amount) || amount <= 0) {
         throw new ApiError(400, "Invalid booking amount");
     }
 
-    // 6. Create Razorpay order
+    // 5. Reject if an authorized or already-captured payment exists for this booking
+    const allPayments = await findAllPaymentsByBookingId(booking._id);
+
+    const activeAuthorized = allPayments.find(
+        (p) => p.status === "authorized"
+    );
+
+    if (activeAuthorized) {
+        throw new ApiError(
+            409,
+            "A payment for this booking is already authorized and awaiting confirmation"
+        );
+    }
+
+    const existingCaptured = allPayments.find((p) =>
+        ["captured", "partially_refunded", "refunded"].includes(p.status)
+    );
+
+    if (existingCaptured) {
+        throw new ApiError(
+            409,
+            "A successful payment already exists for this booking"
+        );
+    }
+
+    // 6. Reuse an existing pending Razorpay order if one already exists with matching amount
+    const existingPending = allPayments.find((p) => p.status === "pending");
+
+    if (existingPending && existingPending.razorpayOrderId) {
+        if (existingPending.amount === amount && existingPending.currency === "INR") {
+            return formatOrderResponse(existingPending, booking.bookingId);
+        }
+
+        // Reject stale mismatch rather than silently altering an existing Razorpay order
+        throw new ApiError(
+            409,
+            "An active payment order with a different amount already exists for this booking"
+        );
+    }
+
+    // Clean up any abandoned reservation whose process crashed before issuing an order ID
+    await deleteStaleUnissuedPendingReservation(
+        booking._id,
+        new Date(Date.now() - STALE_PENDING_RESERVATION_MS)
+    );
+
+    // 7. Atomically reserve the single allowed "pending" payment slot before calling Razorpay.
+    // Partial unique index on { booking: 1 } where { status: "pending" } prevents concurrent orders.
+    let reservedPayment;
+
+    try {
+        reservedPayment = await createPayment({
+            booking: booking._id,
+            user: userId,
+            amount,
+            currency: "INR",
+            paymentGateway: "razorpay",
+            status: "pending"
+        });
+    } catch (error) {
+        if (error.code !== 11000) {
+            throw error;
+        }
+
+        // Another simultaneous request won the reservation — wait briefly for its Razorpay order ID.
+        for (let attempt = 0; attempt < PENDING_ORDER_WAIT_ATTEMPTS; attempt++) {
+            const currentPending = await findPendingPaymentByBookingId(booking._id);
+
+            if (!currentPending) {
+                // Winner failed Razorpay order creation and rolled back its reservation
+                break;
+            }
+
+            if (currentPending.razorpayOrderId) {
+                return formatOrderResponse(currentPending, booking.bookingId);
+            }
+
+            await delay(PENDING_ORDER_WAIT_MS);
+        }
+
+        const latestBooking = await findUserBooking(bookingId, userId);
+
+        if (latestBooking && latestBooking.status !== "pending") {
+            throw new ApiError(400, "This booking is not available for payment");
+        }
+
+        const finalPending = await findPendingPaymentByBookingId(booking._id);
+
+        if (finalPending && finalPending.razorpayOrderId) {
+            return formatOrderResponse(finalPending, booking.bookingId);
+        }
+
+        throw new ApiError(
+            409,
+            "A payment order is currently being initialized for this booking. Please try again."
+        );
+    }
+
+    // 8. Create Razorpay order
     let razorpayOrder;
 
     try {
@@ -71,43 +189,49 @@ const createPaymentOrderService = async (bookingId, userId) => {
                 userId: userId.toString()
             }
         });
+
+        if (!razorpayOrder?.id || razorpayOrder.amount !== amount || razorpayOrder.currency !== "INR") {
+            throw new Error("Invalid Razorpay order response");
+        }
     } catch (error) {
+        await deleteUnissuedPendingReservation(reservedPayment._id);
+
         console.error("Razorpay order creation failed:", {
             bookingId: booking.bookingId,
             statusCode: error?.statusCode,
             code: error?.error?.code,
             description: error?.error?.description || error?.message
         });
+
         throw new ApiError(
             502,
             "Unable to create Razorpay order"
         );
     }
 
-    // 6. Save payment attempt in MongoDB
-    let payment;
+    // 9. Attach the Razorpay order ID onto the reserved payment document
+    let savedPayment;
 
     try {
-        payment = await createPayment({
-            booking: booking._id,
-            user: userId,
-            amount,
-            currency: "INR",
-            paymentGateway: "razorpay",
+        savedPayment = await updatePaymentById(reservedPayment._id, {
             razorpayOrderId: razorpayOrder.id,
-            status: "pending"
+            amount: razorpayOrder.amount,
+            currency: razorpayOrder.currency
         });
-    } catch (error) {
-        // No checkout should be started if saving the payment fails.
+
+        if (!savedPayment) {
+            throw new Error("Payment reservation missing during order update");
+        }
+    } catch {
         throw new ApiError(
             500,
             "Razorpay order was created, but payment record could not be saved. Please reconcile this order before retrying."
         );
     }
 
-    // 7. Return checkout details to frontend
+    // 10. Return checkout details to frontend
     return {
-        paymentId: payment._id,
+        paymentId: savedPayment._id,
         bookingId: booking.bookingId,
         razorpayOrderId: razorpayOrder.id,
         amount: razorpayOrder.amount,
@@ -117,19 +241,35 @@ const createPaymentOrderService = async (bookingId, userId) => {
 };
 
 
-// Verify Razorpay payment signature
+// Verify Razorpay payment signature (strict 64-char hex + timingSafeEqual)
 const verifyRazorpaySignature = (
     orderId,
     paymentId,
     signature
 ) => {
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+    if (!keySecret) {
+        throw new ApiError(500, "Payment gateway configuration error");
+    }
+
+    if (
+        typeof orderId !== "string" ||
+        typeof paymentId !== "string" ||
+        typeof signature !== "string"
+    ) {
+        return false;
+    }
+
+    if (!/^[a-fA-F0-9]{64}$/.test(signature)) {
+        return false;
+    }
 
     const generatedSignature = crypto
-        .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+        .createHmac("sha256", keySecret)
         .update(`${orderId}|${paymentId}`)
         .digest("hex");
 
-    // Compare signatures safely
     const generatedBuffer = Buffer.from(generatedSignature, "hex");
     const receivedBuffer = Buffer.from(signature, "hex");
 
@@ -189,14 +329,22 @@ const finalizeCapturedPaymentService = async (
                 throw new ApiError(404, "Booking not found");
             }
 
-            // Handle an already completed payment and booking.
-            if (
-                currentPayment.status === "captured" &&
-                booking.status === "confirmed"
-            ) {
+            const isSettledPayment = [
+                "captured",
+                "partially_refunded",
+                "refunded"
+            ].includes(currentPayment.status);
+
+            const bookingConfirmedByThisPayment =
+                booking.status === "confirmed" &&
+                booking.payment &&
+                booking.payment.toString() === currentPayment._id.toString();
+
+            // Idempotent return when this payment already confirmed this booking
+            if (isSettledPayment && bookingConfirmedByThisPayment) {
                 result = {
                     success: true,
-                    status: "captured",
+                    status: currentPayment.status,
                     bookingStatus: "confirmed",
                     bookingId: booking.bookingId,
                     message: "Payment already verified"
@@ -205,20 +353,8 @@ const finalizeCapturedPaymentService = async (
                 return;
             }
 
-            // Only pending or authorized payments can become captured.
-            if (
-                currentPayment.status !== "pending" &&
-                currentPayment.status !== "authorized" &&
-                currentPayment.status !== "captured"
-            ) {
-                throw new ApiError(
-                    409,
-                    "Payment is not in a valid state for confirmation"
-                );
-            }
-
-            // Transition payment to captured if it has not already happened.
-            if (currentPayment.status !== "captured") {
+            // Transition pending, authorized, or failed payments to captured
+            if (!isSettledPayment) {
                 const updatedPayment = await updatePaymentStatus(
                     currentPayment._id,
                     currentPayment.status,
@@ -226,6 +362,7 @@ const finalizeCapturedPaymentService = async (
                         status: "captured",
                         razorpayPaymentId: razorpayPayment.id,
                         paymentMethod: razorpayPayment.method || null,
+                        failureReason: "",
                         verifiedAt: new Date()
                     },
                     session
@@ -239,16 +376,17 @@ const finalizeCapturedPaymentService = async (
                 }
             }
 
-            // Check whether booking can still be confirmed.
+            // Check whether booking can still be confirmed (pending + unexpired)
+            const now = new Date();
             const bookingIsValid =
                 booking.status === "pending" &&
                 booking.expiresAt &&
-                booking.expiresAt > new Date();
+                booking.expiresAt > now;
 
             if (!bookingIsValid) {
                 result = {
                     success: false,
-                    status: "captured",
+                    status: isSettledPayment ? currentPayment.status : "captured",
                     bookingStatus: booking.status,
                     bookingId: booking.bookingId,
                     requiresRefund: true,
@@ -259,7 +397,7 @@ const finalizeCapturedPaymentService = async (
                 return;
             }
 
-            // Confirm booking atomically.
+            // Confirm booking atomically with expiry guard
             const updatedBooking = await updateBookingStatus(
                 booking.bookingId,
                 "pending",
@@ -269,7 +407,8 @@ const finalizeCapturedPaymentService = async (
                     confirmedAt: new Date(),
                     expiresAt: null
                 },
-                session
+                session,
+                { expiresAt: { $gt: now } }
             );
 
             if (!updatedBooking) {
@@ -297,7 +436,7 @@ const finalizeCapturedPaymentService = async (
 };
 
 
-// Verify Razorpay payment
+// Verify Razorpay payment from Checkout callback
 const verifyPaymentService = async (
     paymentData,
     userId
@@ -344,7 +483,7 @@ const verifyPaymentService = async (
         razorpayPayment = await razorpay.payments.fetch(
             razorpay_payment_id
         );
-    } catch (error) {
+    } catch {
         throw new ApiError(
             502,
             "Unable to fetch payment details from Razorpay"
@@ -364,13 +503,13 @@ const verifyPaymentService = async (
         throw new ApiError(400, "Payment amount or currency mismatch");
     }
 
-    // 8. Handle failed payment
+    // 8. Handle failed payment (never downgrade an already settled payment)
     if (razorpayPayment.status === "failed") {
 
-        if (existingPayment.status === "pending") {
+        if (["pending", "authorized"].includes(existingPayment.status)) {
             await updatePaymentStatus(
                 existingPayment._id,
-                "pending",
+                existingPayment.status,
                 {
                     status: "failed",
                     razorpayPaymentId: razorpay_payment_id,
@@ -410,7 +549,22 @@ const verifyPaymentService = async (
         };
     }
 
-    // 10. Only captured payments can confirm bookings
+    // 10. Handle already-refunded payments safely if verify is replayed after a full refund
+    if (
+        razorpayPayment.status === "refunded" &&
+        ["refunded", "partially_refunded"].includes(existingPayment.status)
+    ) {
+        const booking = await Booking.findById(existingPayment.booking);
+        return {
+            success: booking?.payment?.toString() === existingPayment._id.toString() && booking?.status === "confirmed",
+            status: existingPayment.status,
+            bookingStatus: booking?.status || null,
+            bookingId: booking?.bookingId || null,
+            message: "Payment already verified and refunded"
+        };
+    }
+
+    // 11. Only captured payments can confirm bookings
     if (razorpayPayment.status !== "captured") {
         throw new ApiError(
             400,
@@ -418,7 +572,7 @@ const verifyPaymentService = async (
         );
     }
 
-    // 11. Finalize captured payment using shared logic
+    // 12. Finalize captured payment using shared logic
     return await finalizeCapturedPaymentService(
         existingPayment,
         razorpayPayment
@@ -426,8 +580,529 @@ const verifyPaymentService = async (
 };
 
 
+// Admin: Initiate full or partial Razorpay refund
+const initiateRefundService = async (
+    { bookingId, paymentId, amount, reason = "" },
+    adminId
+) => {
+    if (!adminId || !mongoose.Types.ObjectId.isValid(adminId)) {
+        throw new ApiError(400, "Invalid admin ID");
+    }
+
+    if (typeof bookingId !== "string" || !bookingId.trim()) {
+        throw new ApiError(400, "Booking ID is required");
+    }
+
+    if (amount !== undefined && (!Number.isSafeInteger(amount) || amount <= 0)) {
+        throw new ApiError(400, "Refund amount must be a positive integer in paise");
+    }
+
+    // 1. Find booking
+    const booking = await findBookingByBookingId(bookingId.trim());
+
+    if (!booking) {
+        throw new ApiError(404, "Booking not found");
+    }
+
+    // 2. Resolve target payment and verify it belongs to this booking
+    let payment;
+
+    if (paymentId) {
+        if (!mongoose.Types.ObjectId.isValid(paymentId)) {
+            throw new ApiError(400, "Invalid payment ID");
+        }
+
+        payment = await findPaymentById(paymentId);
+
+        if (!payment) {
+            throw new ApiError(404, "Payment record not found");
+        }
+
+        if (payment.booking.toString() !== booking._id.toString()) {
+            throw new ApiError(400, "Payment does not belong to this booking");
+        }
+    } else {
+        const refundablePayments = await findRefundablePaymentsByBookingId(booking._id);
+
+        if (refundablePayments.length > 1) {
+            throw new ApiError(
+                400,
+                "Multiple refundable payments exist for this booking. Please specify paymentId."
+            );
+        } else if (refundablePayments.length === 1) {
+            payment = refundablePayments[0];
+        } else {
+            const allPayments = await findAllPaymentsByBookingId(booking._id);
+
+            if (allPayments.length === 0) {
+                throw new ApiError(404, "No payment record found for this booking");
+            }
+
+            const alreadyRefunded = allPayments.some((p) => p.status === "refunded");
+
+            if (alreadyRefunded) {
+                throw new ApiError(400, "Payment is already fully refunded");
+            }
+
+            throw new ApiError(
+                400,
+                "Only captured or partially refunded payments can be refunded"
+            );
+        }
+    }
+
+    // 3. Validate payment state
+    if (!["captured", "partially_refunded"].includes(payment.status)) {
+        if (payment.status === "refunded") {
+            throw new ApiError(400, "Payment is already fully refunded");
+        }
+
+        throw new ApiError(
+            400,
+            "Only captured or partially refunded payments can be refunded"
+        );
+    }
+
+    if (!payment.razorpayPaymentId) {
+        throw new ApiError(
+            400,
+            "Cannot initiate refund because Razorpay payment ID is missing"
+        );
+    }
+
+    // 4. Calculate remaining refundable balance including in-flight pending refunds
+    const inFlightPendingAmount = getInFlightRefundAmount(payment);
+    const remainingRefundable =
+        payment.amount - payment.refundedAmount - inFlightPendingAmount;
+
+    if (remainingRefundable <= 0) {
+        throw new ApiError(
+            409,
+            "No refundable balance remaining for this payment"
+        );
+    }
+
+    const requestedAmount = amount !== undefined ? amount : remainingRefundable;
+
+    if (!Number.isSafeInteger(requestedAmount) || requestedAmount <= 0) {
+        throw new ApiError(400, "Refund amount must be a positive integer in paise");
+    }
+
+    if (requestedAmount > remainingRefundable) {
+        throw new ApiError(
+            400,
+            `Refund amount (${requestedAmount}) exceeds remaining refundable balance (${remainingRefundable})`
+        );
+    }
+
+    // 5. Atomically reserve refund slot before calling Razorpay
+    const refundSlotId = new mongoose.Types.ObjectId();
+    const cleanedReason = String(reason || "").trim();
+    const receipt = `RFND-${booking.bookingId}`.slice(0, 40);
+    const notes = {
+        bookingId: booking.bookingId,
+        paymentId: payment._id.toString(),
+        initiatedBy: adminId.toString(),
+        ...(cleanedReason ? { reason: cleanedReason.slice(0, 200) } : {})
+    };
+
+    const reservedPayment = await reserveRefundSlot(
+        payment._id,
+        booking._id,
+        {
+            _id: refundSlotId,
+            amount: requestedAmount,
+            currency: payment.currency,
+            status: "pending",
+            reason: cleanedReason,
+            notes,
+            receipt,
+            initiatedBy: adminId,
+            createdAt: new Date()
+        },
+        new Date(Date.now() - REFUND_LOCK_STALE_MS)
+    );
+
+    if (!reservedPayment) {
+        throw new ApiError(
+            409,
+            "Refund request could not be started because another refund is already in progress or the refundable balance changed"
+        );
+    }
+
+    // 6. Initiate refund with Razorpay SDK
+    let rzpRefund;
+
+    try {
+        rzpRefund = await razorpay.payments.refund(
+            payment.razorpayPaymentId,
+            {
+                amount: requestedAmount,
+                notes,
+                receipt
+            }
+        );
+    } catch (error) {
+        await releaseRefundSlot(payment._id, refundSlotId);
+
+        console.error("Razorpay refund initiation failed:", {
+            bookingId: booking.bookingId,
+            paymentId: payment._id.toString(),
+            statusCode: error?.statusCode,
+            code: error?.error?.code,
+            description: error?.error?.description || error?.message
+        });
+
+        throw new ApiError(
+            502,
+            "Unable to initiate Razorpay refund"
+        );
+    }
+
+    // 7. Store Razorpay refund ID in MongoDB, keeping status "pending" until webhook confirms processing.
+    // Never mark payment as refunded merely because Razorpay accepted the refund request.
+    let updatedPayment;
+
+    try {
+        const alreadySavedByWebhook = await findPaymentByRefundId(rzpRefund.id);
+
+        if (alreadySavedByWebhook) {
+            await releaseRefundSlot(payment._id, refundSlotId);
+            updatedPayment = alreadySavedByWebhook;
+        } else {
+            updatedPayment = await attachRazorpayRefundId(
+                payment._id,
+                refundSlotId,
+                rzpRefund
+            );
+        }
+    } catch (error) {
+        if (error.code === 11000) {
+            await releaseRefundSlot(payment._id, refundSlotId);
+            updatedPayment = await findPaymentByRefundId(rzpRefund.id);
+        } else {
+            throw new ApiError(
+                500,
+                "Razorpay refund was created, but refund record could not be updated. Please reconcile this refund ID."
+            );
+        }
+    }
+
+    const savedRefund =
+        updatedPayment?.refunds?.find(
+            (r) => r.razorpayRefundId === rzpRefund.id
+        ) || null;
+
+    return {
+        bookingId: booking.bookingId,
+        paymentId: payment._id,
+        razorpayPaymentId: payment.razorpayPaymentId,
+        razorpayRefundId: rzpRefund.id,
+        amount: requestedAmount,
+        currency: payment.currency,
+        refundStatus: savedRefund?.status || "pending",
+        paymentStatus: updatedPayment?.status || payment.status,
+        refundedAmount: updatedPayment?.refundedAmount ?? payment.refundedAmount,
+        message: "Refund initiated and awaiting Razorpay settlement confirmation"
+    };
+};
+
+
+// Shared transactional handler for refund.created, refund.processed, and refund.failed webhooks
+const finalizeRefundEventService = async (
+    paymentRecord,
+    razorpayRefund,
+    eventType
+) => {
+    if (!razorpayRefund?.id) {
+        throw new ApiError(400, "Razorpay refund ID is missing");
+    }
+
+    if (
+        razorpayRefund.payment_id !== paymentRecord.razorpayPaymentId ||
+        razorpayRefund.currency !== paymentRecord.currency ||
+        !Number.isSafeInteger(razorpayRefund.amount) ||
+        razorpayRefund.amount <= 0
+    ) {
+        throw new ApiError(400, "Razorpay refund details do not match our records");
+    }
+
+    const session = await mongoose.startSession();
+
+    let result;
+
+    try {
+        await session.withTransaction(async () => {
+            const currentPayment = await findPaymentById(
+                paymentRecord._id,
+                session
+            );
+
+            if (!currentPayment) {
+                throw new ApiError(404, "Payment record not found");
+            }
+
+            if (
+                !["captured", "partially_refunded", "refunded"].includes(
+                    currentPayment.status
+                )
+            ) {
+                throw new ApiError(
+                    409,
+                    "Payment is not in a refundable state"
+                );
+            }
+
+            const existingRefund = currentPayment.refunds.find(
+                (r) => r.razorpayRefundId === razorpayRefund.id
+            );
+
+            // Handle refund.created — record/preserve pending state without marking processed
+            if (eventType === "refund.created") {
+                if (existingRefund) {
+                    result = {
+                        success: true,
+                        duplicate: true,
+                        razorpayRefundId: razorpayRefund.id,
+                        refundStatus: existingRefund.status,
+                        paymentStatus: currentPayment.status,
+                        refundedAmount: currentPayment.refundedAmount
+                    };
+                    return;
+                }
+
+                const pendingSum = getInFlightRefundAmount(currentPayment);
+
+                if (
+                    currentPayment.refundedAmount +
+                        pendingSum +
+                        razorpayRefund.amount >
+                    currentPayment.amount
+                ) {
+                    throw new ApiError(
+                        409,
+                        "Refund amount exceeds remaining payment amount"
+                    );
+                }
+
+                currentPayment.refunds.push({
+                    razorpayRefundId: razorpayRefund.id,
+                    amount: razorpayRefund.amount,
+                    currency: razorpayRefund.currency,
+                    status: "pending",
+                    receipt: razorpayRefund.receipt || null,
+                    notes: razorpayRefund.notes || {},
+                    acquirerData: razorpayRefund.acquirer_data || null,
+                    createdAt: razorpayRefund.created_at
+                        ? new Date(razorpayRefund.created_at * 1000)
+                        : new Date()
+                });
+
+                await currentPayment.save({ session });
+
+                result = {
+                    success: true,
+                    razorpayRefundId: razorpayRefund.id,
+                    refundStatus: "pending",
+                    paymentStatus: currentPayment.status,
+                    refundedAmount: currentPayment.refundedAmount
+                };
+                return;
+            }
+
+            // Handle refund.processed
+            if (eventType === "refund.processed") {
+                if (razorpayRefund.status !== "processed") {
+                    throw new ApiError(
+                        409,
+                        "Razorpay has not confirmed this refund as processed"
+                    );
+                }
+
+                if (existingRefund && existingRefund.status === "processed") {
+                    result = {
+                        success: true,
+                        duplicate: true,
+                        razorpayRefundId: razorpayRefund.id,
+                        refundStatus: "processed",
+                        paymentStatus: currentPayment.status,
+                        refundedAmount: currentPayment.refundedAmount
+                    };
+                    return;
+                }
+
+                if (existingRefund && existingRefund.status === "failed") {
+                    throw new ApiError(
+                        409,
+                        "Refund was previously marked failed"
+                    );
+                }
+
+                const refundAmount = existingRefund
+                    ? existingRefund.amount
+                    : razorpayRefund.amount;
+
+                if (refundAmount !== razorpayRefund.amount) {
+                    throw new ApiError(
+                        400,
+                        "Razorpay refund amount does not match recorded refund"
+                    );
+                }
+
+                const newRefundedAmount =
+                    currentPayment.refundedAmount + refundAmount;
+
+                if (newRefundedAmount > currentPayment.amount) {
+                    throw new ApiError(
+                        409,
+                        "Processed refund would exceed captured payment amount"
+                    );
+                }
+
+                if (existingRefund) {
+                    existingRefund.status = "processed";
+                    existingRefund.processedAt = new Date();
+                    existingRefund.failureReason = "";
+                    existingRefund.acquirerData =
+                        razorpayRefund.acquirer_data || existingRefund.acquirerData || null;
+                } else {
+                    // Out-of-order delivery or Dashboard-initiated refund
+                    currentPayment.refunds.push({
+                        razorpayRefundId: razorpayRefund.id,
+                        amount: razorpayRefund.amount,
+                        currency: razorpayRefund.currency,
+                        status: "processed",
+                        receipt: razorpayRefund.receipt || null,
+                        notes: razorpayRefund.notes || {},
+                        acquirerData: razorpayRefund.acquirer_data || null,
+                        processedAt: new Date(),
+                        createdAt: razorpayRefund.created_at
+                            ? new Date(razorpayRefund.created_at * 1000)
+                            : new Date()
+                    });
+                }
+
+                currentPayment.refundedAmount = newRefundedAmount;
+                currentPayment.status =
+                    newRefundedAmount >= currentPayment.amount
+                        ? "refunded"
+                        : "partially_refunded";
+
+                await currentPayment.save({ session });
+
+                result = {
+                    success: true,
+                    razorpayRefundId: razorpayRefund.id,
+                    refundStatus: "processed",
+                    paymentStatus: currentPayment.status,
+                    refundedAmount: currentPayment.refundedAmount
+                };
+                return;
+            }
+
+            // Handle refund.failed
+            if (eventType === "refund.failed") {
+                if (razorpayRefund.status !== "failed") {
+                    throw new ApiError(
+                        409,
+                        "Razorpay refund is not in failed state"
+                    );
+                }
+
+                if (existingRefund && existingRefund.status === "failed") {
+                    result = {
+                        success: true,
+                        duplicate: true,
+                        razorpayRefundId: razorpayRefund.id,
+                        refundStatus: "failed",
+                        paymentStatus: currentPayment.status,
+                        refundedAmount: currentPayment.refundedAmount
+                    };
+                    return;
+                }
+
+                if (existingRefund && existingRefund.status === "processed") {
+                    throw new ApiError(
+                        409,
+                        "Cannot mark an already processed refund as failed"
+                    );
+                }
+
+                const reasonMsg =
+                    razorpayRefund.error_reason ||
+                    razorpayRefund.failure_reason ||
+                    "Refund failed";
+
+                if (existingRefund) {
+                    existingRefund.status = "failed";
+                    existingRefund.failedAt = new Date();
+                    existingRefund.failureReason = reasonMsg;
+                } else {
+                    currentPayment.refunds.push({
+                        razorpayRefundId: razorpayRefund.id,
+                        amount: razorpayRefund.amount,
+                        currency: razorpayRefund.currency,
+                        status: "failed",
+                        receipt: razorpayRefund.receipt || null,
+                        notes: razorpayRefund.notes || {},
+                        acquirerData: razorpayRefund.acquirer_data || null,
+                        failureReason: reasonMsg,
+                        failedAt: new Date(),
+                        createdAt: razorpayRefund.created_at
+                            ? new Date(razorpayRefund.created_at * 1000)
+                            : new Date()
+                    });
+                }
+
+                await currentPayment.save({ session });
+
+                result = {
+                    success: true,
+                    razorpayRefundId: razorpayRefund.id,
+                    refundStatus: "failed",
+                    paymentStatus: currentPayment.status,
+                    refundedAmount: currentPayment.refundedAmount
+                };
+            }
+        });
+
+        return result;
+    } finally {
+        await session.endSession();
+    }
+};
+
+
+// Admin: Fetch all payment and refund records for a booking
+const getBookingPaymentsAdminService = async (bookingId) => {
+    if (typeof bookingId !== "string" || !bookingId.trim()) {
+        throw new ApiError(400, "Booking ID is required");
+    }
+
+    const booking = await findBookingByBookingId(bookingId.trim());
+
+    if (!booking) {
+        throw new ApiError(404, "Booking not found");
+    }
+
+    const payments = await findAllPaymentsByBookingId(booking._id);
+
+    return {
+        bookingId: booking.bookingId,
+        bookingStatus: booking.status,
+        finalAmount: booking.finalAmount,
+        primaryPaymentId: booking.payment,
+        payments
+    };
+};
+
+
 export {
     createPaymentOrderService,
     verifyPaymentService,
-    finalizeCapturedPaymentService
+    verifyRazorpaySignature,
+    finalizeCapturedPaymentService,
+    initiateRefundService,
+    finalizeRefundEventService,
+    getBookingPaymentsAdminService
 };

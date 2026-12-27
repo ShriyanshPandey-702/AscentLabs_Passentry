@@ -4,7 +4,7 @@
   "description": "Passentry Backend Service",
   "main": "src/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
     "dev": "nodemon --watch src --ext js,mjs,json src/index.js",
     "start": "node src/index.js"
   },

@@ -47,7 +47,7 @@ export const reserveEventCapacity = async (
             }
         },
         {
-            new: true,
+            returnDocument: "after",
             session
         }
     );
@@ -70,7 +70,7 @@ export const releaseEventCapacity = async (
             }
         },
         {
-            new: true,
+            returnDocument: "after",
             session
         }
     );
@@ -123,22 +123,39 @@ export const updateBookingStatus = async (
     bookingId,
     currentStatus,
     updateData,
-    session
+    session,
+    extraFilter = {}
 ) => {
     return await Booking.findOneAndUpdate(
         {
             bookingId,
-            status: currentStatus
+            status: currentStatus,
+            ...extraFilter
         },
         {
             $set: updateData
         },
         {
-            new: true,
+            returnDocument: "after",
             runValidators: true,
             session
         }
     );
+};
+
+// Find pending bookings whose payment window has expired
+export const findExpiredPendingBookings = async (
+    limit = 50,
+    now = new Date()
+) => {
+    return await Booking.find({
+        status: "pending",
+        expiresAt: { $ne: null, $lte: now }
+    })
+        .select("bookingId")
+        .sort({ expiresAt: 1 })
+        .limit(limit)
+        .lean();
 };
 
 // Get bookings belonging to a particular user

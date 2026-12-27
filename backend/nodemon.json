@@ -1,0 +1,12 @@
+{
+  "watch": ["src"],
+  "ext": "js,mjs,json",
+  "ignore": [
+    "node_modules/**",
+    "node_modules.nosync/**",
+    "testing/**",
+    "tests/**",
+    ".git/**"
+  ],
+  "delay": "300"
+}

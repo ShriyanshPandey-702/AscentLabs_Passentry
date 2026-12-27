@@ -67,7 +67,10 @@ const verifyRazorpayWebhookSignature = (req, res, next) => {
         next();
 
     } catch (error) {
-        console.error("Razorpay webhook signature verification error:", error);
+        console.error(
+            "Razorpay webhook signature verification error:",
+            error?.message || "Unknown verification error"
+        );
 
         return res.status(500).json({
             success: false,

@@ -3,7 +3,9 @@ import ApiResponse from "../utils/ApiResponse.js";
 
 import {
     createPaymentOrderService,
-    verifyPaymentService
+    verifyPaymentService,
+    initiateRefundService,
+    getBookingPaymentsAdminService
 } from "../services/payment.service.js";
 
 
@@ -48,7 +50,46 @@ const verifyPaymentController = asyncHandler(
     }
 );
 
+
+// Admin: Initiate Full or Partial Refund Controller
+const initiateRefundController = asyncHandler(
+    async (req, res) => {
+        const refundResult = await initiateRefundService(
+            req.body,
+            req.user._id
+        );
+
+        return res.status(201).json(
+            new ApiResponse(
+                201,
+                refundResult.message,
+                refundResult
+            )
+        );
+    }
+);
+
+
+// Admin: Get Payment and Refund History for a Booking
+const getBookingPaymentsController = asyncHandler(
+    async (req, res) => {
+        const { bookingId } = req.params;
+
+        const details = await getBookingPaymentsAdminService(bookingId);
+
+        return res.status(200).json(
+            new ApiResponse(
+                200,
+                "Booking payment details fetched successfully",
+                details
+            )
+        );
+    }
+);
+
 export {
     createPaymentOrderController,
-    verifyPaymentController
-}
+    verifyPaymentController,
+    initiateRefundController,
+    getBookingPaymentsController
+};
