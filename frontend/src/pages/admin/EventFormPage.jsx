@@ -1,0 +1,313 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, Link } from "react-router-dom";
+import AdminLayout from "../../components/layout/AdminLayout.jsx";
+import { eventService } from "../../services/event.service.js";
+import { toDatetimeLocalInput } from "../../utils/format.js";
+import { COUNTRIES, getStatesForCountry, getCitiesForState } from "../../data/locations.js";
+import Button from "../../components/ui/Button.jsx";
+import SearchableCombobox from "../../components/ui/SearchableCombobox.jsx";
+import { PageSkeleton } from "../../components/ui/Skeleton.jsx";
+
+const EVENT_CATEGORIES = [
+  "Music",
+  "Comedy",
+  "Workshops",
+  "Tech",
+  "Theatre",
+  "Sports",
+  "Arts & Culture",
+  "Food",
+  "Concerts",
+  "Festivals",
+  "Nightlife",
+  "Conferences",
+  "Hackathons",
+  "Stand-up",
+  "Cinema & Film",
+  "Fitness & Wellness",
+  "Gaming & Esports",
+  "Photography",
+  "Literature & Books",
+  "Networking",
+  "Startup & Business",
+  "Charity & Community",
+  "Kids & Family",
+  "Dance & Performing Arts",
+];
+
+export default function EventFormPage() {
+  const { eventId } = useParams();
+  const isEdit = Boolean(eventId);
+  const navigate = useNavigate();
+
+  const [loading, setLoading] = useState(isEdit);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    category: "Music",
+    bannerImage: "",
+    venue: "",
+    address: "",
+    country: "India",
+    state: "",
+    city: "",
+    registrationStart: "",
+    registrationEnd: "",
+    startDate: "",
+    endDate: "",
+    ticketPriceRupees: "500",
+    totalCapacity: "100",
+  });
+
+  useEffect(() => {
+    if (!isEdit) return;
+    let active = true;
+    eventService
+      .getAdminEvents()
+      .then((res) => {
+        if (!active) return;
+        const ev = (res.data || []).find((item) => item._id === eventId);
+        if (!ev) {
+          setError("Event not found in your admin events.");
+          return;
+        }
+        setForm({
+          title: ev.title || "",
+          description: ev.description || "",
+          category: ev.category || "Music",
+          bannerImage: ev.bannerImage || "",
+          venue: ev.location?.venue || "",
+          address: ev.location?.address || "",
+          country: ev.location?.country || "India",
+          state: ev.location?.state || "",
+          city: ev.location?.city || "",
+          registrationStart: toDatetimeLocalInput(ev.registrationStart),
+          registrationEnd: toDatetimeLocalInput(ev.registrationEnd),
+          startDate: toDatetimeLocalInput(ev.startDate),
+          endDate: toDatetimeLocalInput(ev.endDate),
+          ticketPriceRupees: String((ev.ticketPrice || 0) / 100),
+          totalCapacity: String(ev.totalCapacity || 1),
+        });
+      })
+      .catch((err) => active && setError(err.message || "Unable to load event."))
+      .finally(() => active && setLoading(false));
+
+    return () => {
+      active = false;
+    };
+  }, [eventId, isEdit]);
+
+  const setField = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
+
+  const handleCountryChange = (newCountry) => {
+    setForm((prev) => ({
+      ...prev,
+      country: newCountry,
+      state: newCountry.toLowerCase() !== prev.country.toLowerCase() ? "" : prev.state,
+      city: newCountry.toLowerCase() !== prev.country.toLowerCase() ? "" : prev.city,
+    }));
+  };
+
+  const handleStateChange = (newState) => {
+    setForm((prev) => ({
+      ...prev,
+      state: newState,
+      city: newState.toLowerCase() !== prev.state.toLowerCase() ? "" : prev.city,
+    }));
+  };
+
+  const stateOptions = getStatesForCountry(form.country);
+  const cityOptions = getCitiesForState(form.country, form.state);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    const ticketPricePaise = Math.round(Number(form.ticketPriceRupees) * 100);
+    const totalCapacity = parseInt(form.totalCapacity, 10);
+
+    if (!Number.isInteger(ticketPricePaise) || ticketPricePaise < 0) {
+      return setError("Enter a valid ticket price in INR.");
+    }
+    if (!Number.isInteger(totalCapacity) || totalCapacity < 1) {
+      return setError("Total capacity must be at least 1.");
+    }
+
+    const payload = {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      category: form.category.trim(),
+      bannerImage: form.bannerImage.trim() || undefined,
+      location: {
+        venue: form.venue.trim(),
+        address: form.address.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        country: form.country.trim() || "India",
+      },
+      registrationStart: new Date(form.registrationStart).toISOString(),
+      registrationEnd: new Date(form.registrationEnd).toISOString(),
+      startDate: new Date(form.startDate).toISOString(),
+      endDate: new Date(form.endDate).toISOString(),
+      ticketPrice: ticketPricePaise,
+      totalCapacity,
+    };
+
+    setSubmitting(true);
+    try {
+      if (isEdit) {
+        await eventService.updateEvent(eventId, payload);
+      } else {
+        await eventService.createEvent(payload);
+      }
+      navigate("/admin/events");
+    } catch (err) {
+      setError(err.errors?.[0]?.message || err.message || "Failed to save event.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <AdminLayout
+      title={isEdit ? "Edit Event" : "Create Event"}
+      subtitle={isEdit ? "Update event details (dates, venue, pricing)" : "New events start in draft status until published"}
+      actions={
+        <Link to="/admin/events">
+          <Button variant="outline" size="sm">Cancel</Button>
+        </Link>
+      }
+    >
+      {loading ? (
+        <PageSkeleton />
+      ) : (
+        <form onSubmit={handleSubmit} className="bg-white border border-black/8 rounded-[22px] p-6 sm:p-8 space-y-8 max-w-3xl">
+          {error && (
+            <div className="p-3.5 rounded-[12px] bg-[#D70015]/10 border border-[#D70015]/20 text-sm text-[#D70015]">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Basic details</h2>
+            <div>
+              <label htmlFor="ev-title" className="block text-xs font-medium text-[#1D1D1F] mb-1">Title</label>
+              <input id="ev-title" required value={form.title} onChange={setField("title")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <SearchableCombobox
+                id="ev-cat"
+                label="Category"
+                required
+                value={form.category}
+                options={EVENT_CATEGORIES}
+                placeholder="Type or select a category"
+                onChange={(val) => setForm((prev) => ({ ...prev, category: val }))}
+              />
+              <div>
+                <label htmlFor="ev-banner" className="block text-xs font-medium text-[#1D1D1F] mb-1">Banner image URL (optional)</label>
+                <input id="ev-banner" type="url" value={form.bannerImage} onChange={setField("bannerImage")} placeholder="https://..." className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="ev-desc" className="block text-xs font-medium text-[#1D1D1F] mb-1">Description</label>
+              <textarea id="ev-desc" required rows={4} value={form.description} onChange={setField("description")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Location</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="ev-venue" className="block text-xs font-medium text-[#1D1D1F] mb-1">Venue</label>
+                <input id="ev-venue" required value={form.venue} onChange={setField("venue")} placeholder="e.g. Phoenix Marketcity Courtyard" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+              <div>
+                <label htmlFor="ev-addr" className="block text-xs font-medium text-[#1D1D1F] mb-1">Address</label>
+                <input id="ev-addr" required value={form.address} onChange={setField("address")} placeholder="Street, landmark, pincode" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <SearchableCombobox
+                id="ev-country"
+                label="Country"
+                required
+                value={form.country}
+                options={COUNTRIES}
+                placeholder="Select country"
+                onChange={handleCountryChange}
+              />
+              <SearchableCombobox
+                id="ev-state"
+                label="State"
+                required
+                value={form.state}
+                options={stateOptions}
+                placeholder={form.country ? `Select state in ${form.country}` : "Select state"}
+                onChange={handleStateChange}
+              />
+              <SearchableCombobox
+                id="ev-city"
+                label="City"
+                required
+                value={form.city}
+                options={cityOptions}
+                placeholder={form.state ? `Select city in ${form.state}` : "Select or type city"}
+                onChange={(val) => setForm((prev) => ({ ...prev, city: val }))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Schedule &amp; Registration window</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="ev-rs" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration start</label>
+                <input id="ev-rs" type="datetime-local" required value={form.registrationStart} onChange={setField("registrationStart")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+              <div>
+                <label htmlFor="ev-re" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration end</label>
+                <input id="ev-re" type="datetime-local" required value={form.registrationEnd} onChange={setField("registrationEnd")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+              <div>
+                <label htmlFor="ev-sd" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event start</label>
+                <input id="ev-sd" type="datetime-local" required value={form.startDate} onChange={setField("startDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+              <div>
+                <label htmlFor="ev-ed" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event end</label>
+                <input id="ev-ed" type="datetime-local" required value={form.endDate} onChange={setField("endDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Tickets &amp; Capacity</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="ev-price" className="block text-xs font-medium text-[#1D1D1F] mb-1">Ticket price (₹ INR)</label>
+                <input id="ev-price" type="number" min="0" step="1" required value={form.ticketPriceRupees} onChange={setField("ticketPriceRupees")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                <p className="text-[11px] text-[#6E6E73] mt-1">
+                  Stored as {Math.round(Number(form.ticketPriceRupees || 0) * 100)} paise on backend.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="ev-cap" className="block text-xs font-medium text-[#1D1D1F] mb-1">Total capacity</label>
+                <input id="ev-cap" type="number" min="1" step="1" required value={form.totalCapacity} onChange={setField("totalCapacity")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <Button type="submit" loading={submitting} size="lg">
+              {isEdit ? "Save changes" : "Create draft event"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </AdminLayout>
+  );
+}
