@@ -93,13 +93,19 @@ export default function MyBookingsPage() {
             <AppleReveal key={b._id} delay={idx * 0.04} y={16}>
               <Link
                 to={`/my-bookings/${b.bookingId}`}
-                className="apple-card block rounded-[20px] border border-black/8 bg-white p-5 sm:p-6"
+                className="block rounded-[20px] border border-black/8 bg-white p-5 sm:p-6 shadow-[0_1px_4px_rgba(0,0,0,0.04)] hover:border-black/18 transition-colors"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-4 min-w-0">
                     <div className="h-16 w-24 rounded-[14px] bg-[#F5F5F7] overflow-hidden shrink-0 hidden sm:flex items-center justify-center">
                       {b.event?.bannerImage ? (
-                        <img src={b.event.bannerImage} alt={b.event.title} className="h-full w-full object-cover" />
+                        <img
+                          src={b.event.bannerImage}
+                          alt={b.event.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
                       ) : (
                         <Ticket className="h-5 w-5 text-[#86868B]" />
                       )}

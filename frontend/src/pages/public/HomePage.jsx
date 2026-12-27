@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AnimatePresence, motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Search,
   Music,
@@ -72,16 +72,6 @@ export default function HomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const reduced = useReducedMotion();
-  const heroRef = useRef(null);
-
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-
-  const heroTitleY = useTransform(heroScroll, [0, 1], reduced ? [0, 0] : [0, 32]);
-  const heroOpacity = useTransform(heroScroll, [0, 0.85], reduced ? [1, 1] : [1, 0.35]);
-  const heroCardScale = useTransform(heroScroll, [0, 1], reduced ? [1, 1] : [1, 0.96]);
 
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
@@ -127,40 +117,32 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Section 1: Full-Bleed Dark Hero with Slow Ease-In-Out Background Slideshow */}
-      <section
-        ref={heroRef}
-        className="w-full min-h-[calc(100vh-44px)] min-h-[calc(100svh-44px)] bg-black text-white relative overflow-hidden flex flex-col items-center justify-center px-4 sm:px-6 py-16 sm:py-20"
-      >
-        {/* Continuous cross-fading event photography */}
+      {/* Section 1: Full-Bleed Dark Hero with Smooth Cross-Fading Background Slideshow */}
+      <section className="w-full min-h-[calc(100vh-44px)] min-h-[calc(100svh-44px)] bg-black text-white relative overflow-hidden flex flex-col items-center justify-center px-4 sm:px-6 py-16 sm:py-20">
+        {/* Continuous cross-fading event photography (opacity-only to keep scroll crisp) */}
         <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
           <AnimatePresence mode="sync">
             <motion.img
               key={activeSlide.src}
               src={activeSlide.src}
               alt={activeSlide.alt}
-              initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 1.07 }}
-              animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.99 }}
-              transition={{
-                opacity: { duration: 1.8, ease: "easeInOut" },
-                scale: { duration: 7.5, ease: "easeInOut" },
-              }}
-              className="absolute inset-0 w-full h-full object-cover will-change-transform"
+              decoding="async"
+              initial={reduced ? { opacity: 1 } : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduced ? 0 : 1.4, ease: "easeInOut" }}
+              className="absolute inset-0 w-full h-full object-cover"
             />
           </AnimatePresence>
           {/* Controlled cinematic scrim for Apple-sharp typography */}
           <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/50 to-black/85" />
         </div>
 
-        <motion.div
-          style={{ y: heroTitleY, opacity: heroOpacity }}
-          className="max-w-[820px] w-full mx-auto text-center relative z-10 will-change-transform"
-        >
+        <div className="max-w-[820px] w-full mx-auto text-center relative z-10">
           <motion.h1
-            initial={reduced ? false : { opacity: 0, y: 20 }}
+            initial={reduced ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, ease: APPLE_EASE }}
+            transition={{ duration: 0.5, ease: APPLE_EASE }}
             className="text-[40px] sm:text-[62px] lg:text-[70px] font-bold tracking-[-0.03em] leading-[1.06]"
           >
             Live experiences.
@@ -168,21 +150,11 @@ export default function HomePage() {
             <span className="text-[#D2D2D7]">Effortlessly booked.</span>
           </motion.h1>
 
-          <motion.p
-            initial={reduced ? false : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.1, ease: APPLE_EASE }}
-            className="mt-5 text-base sm:text-xl text-[#D2D2D7] max-w-xl mx-auto leading-relaxed"
-          >
+          <p className="mt-5 text-base sm:text-xl text-[#D2D2D7] max-w-xl mx-auto leading-relaxed">
             Discover extraordinary concerts, comedy nights, and workshops. Reserve seats in seconds with Razorpay-verified passes.
-          </motion.p>
+          </p>
 
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.18, ease: APPLE_EASE }}
-            className="mt-8 flex flex-wrap items-center justify-center gap-3"
-          >
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link to="/events">
               <Button size="lg">Explore events</Button>
             </Link>
@@ -191,17 +163,14 @@ export default function HomePage() {
                 Create account
               </Button>
             </Link>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
 
         {/* Centered Search Bar */}
-        <motion.div
-          style={{ scale: heroCardScale }}
-          className="max-w-[780px] w-full mx-auto mt-10 relative z-10 will-change-transform"
-        >
+        <div className="max-w-[780px] w-full mx-auto mt-10 relative z-10">
           <form
             onSubmit={handleSearchSubmit}
-            className="rounded-[20px] bg-white/12 backdrop-blur-2xl border border-white/20 p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+            className="rounded-[20px] bg-[#141418]/80 border border-white/20 p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
           >
             <div className="flex items-center gap-2.5 px-3.5 flex-1 min-w-0">
               <Search className="h-4 w-4 text-[#D2D2D7] shrink-0" />
@@ -228,7 +197,7 @@ export default function HomePage() {
               Search
             </Button>
           </form>
-        </motion.div>
+        </div>
       </section>
 
       {/* Section 2: Apple Store-Style Showcase Ticket Cards */}
@@ -267,7 +236,7 @@ export default function HomePage() {
 
               {/* Ticket / Phone Pass Visual */}
               <div className="relative z-10 mt-6 mx-auto w-[86%] translate-y-6 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-3">
-                <div className="rounded-t-[26px] bg-[#4A1C31] p-4 pb-8 text-white shadow-2xl border border-white/15">
+                <div className="rounded-t-[26px] bg-[#4A1C31] p-4 pb-8 text-white shadow-[0_10px_24px_rgba(0,0,0,0.2)] border border-white/15">
                   <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-white/60 pb-3 border-b border-dashed border-white/20">
                     <span>PassEntry</span>
                     <span>Admit One</span>
@@ -324,7 +293,7 @@ export default function HomePage() {
 
               {/* Ticket Stub Visual */}
               <div className="relative z-10 mt-6 mx-auto w-[84%] translate-y-6 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-3">
-                <div className="rounded-t-[24px] bg-white p-5 pb-9 text-[#1D1D1F] shadow-2xl border border-black/10 relative">
+                <div className="rounded-t-[24px] bg-white p-5 pb-9 text-[#1D1D1F] shadow-[0_10px_24px_rgba(0,0,0,0.14)] border border-black/10 relative">
                   <div className="flex items-baseline justify-between">
                     <span className="text-[36px] font-bold tracking-[-0.04em] leading-none text-[#1D1D1F]">
                       10:00
@@ -376,7 +345,7 @@ export default function HomePage() {
 
               {/* Dark Pass Card Visual matching MacBook dark frame in reference */}
               <div className="relative z-10 mt-6 mx-auto w-[88%] translate-y-6 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-3">
-                <div className="rounded-t-[20px] bg-[#141417] p-5 pb-9 text-white shadow-2xl border border-white/15">
+                <div className="rounded-t-[20px] bg-[#141417] p-5 pb-9 text-white shadow-[0_10px_24px_rgba(0,0,0,0.22)] border border-white/15">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-mono text-white/60">PE-PASS-VERIFIED</span>
                     <span className="text-[#34C759] font-semibold">Captured</span>
@@ -467,7 +436,7 @@ export default function HomePage() {
       {/* Section 5: Apple Split-Editorial Closing Card with 3-Pass Fanning Deck */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-20">
         <AppleReveal>
-          <div className="apple-card group relative rounded-[28px] bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center min-h-[360px]">
+          <div className="group relative rounded-[28px] bg-white border border-black/8 shadow-[0_2px_12px_rgba(0,0,0,0.05)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center min-h-[360px]">
             {/* Left Editorial Copy */}
             <div className="lg:col-span-5 p-8 sm:p-12 lg:p-14 relative z-20">
               <h2 className="text-[30px] sm:text-[38px] font-bold text-[#1D1D1F] tracking-[-0.03em] leading-[1.1]">
@@ -558,7 +527,7 @@ export default function HomePage() {
               {/* Center Pass — Matte Obsidian */}
               <div
                 aria-hidden="true"
-                className="relative w-48 sm:w-56 h-64 sm:h-[296px] rounded-t-[24px] bg-[#1D1D1F] text-white border border-white/15 p-5 flex flex-col justify-between shadow-2xl z-20 translate-y-3 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:scale-[1.03]"
+                className="relative w-48 sm:w-56 h-64 sm:h-[296px] rounded-t-[24px] bg-[#1D1D1F] text-white border border-white/15 p-5 flex flex-col justify-between shadow-[0_12px_26px_rgba(0,0,0,0.22)] z-20 translate-y-3 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-hover:scale-[1.03]"
               >
                 <div>
                   <div className="flex items-center justify-between">

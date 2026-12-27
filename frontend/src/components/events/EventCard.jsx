@@ -61,7 +61,6 @@ function getFallbackIndex(eventId = "", index) {
 
 export default function EventCard({ event, index }) {
   const [imagePalette, setImagePalette] = useState(null);
-  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -69,11 +68,25 @@ export default function EventCard({ event, index }) {
       setImagePalette(null);
       return;
     }
-    extractPastelPaletteFromImage(event.bannerImage).then((res) => {
-      if (active) setImagePalette(res);
-    });
+
+    const runExtract = () => {
+      extractPastelPaletteFromImage(event.bannerImage).then((res) => {
+        if (active) setImagePalette(res);
+      });
+    };
+
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const idleId = window.requestIdleCallback(runExtract, { timeout: 600 });
+      return () => {
+        active = false;
+        window.cancelIdleCallback(idleId);
+      };
+    }
+
+    const timer = setTimeout(runExtract, 80);
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [event?.bannerImage]);
 
@@ -91,35 +104,30 @@ export default function EventCard({ event, index }) {
   return (
     <Link
       to={`/events/${event._id}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      style={{ "--hover-border": palette.borderColor }}
       className="apple-card group relative flex flex-col justify-between rounded-[24px] bg-white overflow-hidden focus-visible:outline-2 focus-visible:outline-[#0071E3]"
     >
       {/* Dynamic pastel hover wash extracted from the event photo */}
       <span
         aria-hidden="true"
         style={{ backgroundImage: palette.wash }}
-        className="pointer-events-none absolute inset-0 rounded-[24px] opacity-0 group-hover:opacity-100 transition-opacity duration-350 ease-out"
+        className="pointer-events-none absolute inset-0 rounded-[24px] opacity-0 group-hover:opacity-100 transition-opacity duration-250 ease-out"
       />
 
       {/* Framed Photo Inside Card Border */}
       <div className="relative z-10">
         <div className="px-4 pt-4">
-          <div
-            style={{
-              borderColor: hovered ? palette.borderColor : "rgba(0, 0, 0, 0.1)",
-            }}
-            className="relative aspect-[16/10] rounded-[16px] bg-[#F5F5F7] border overflow-hidden transition-colors duration-300"
-          >
+          <div className="relative aspect-[16/10] rounded-[16px] bg-[#F5F5F7] border border-black/10 group-hover:border-[var(--hover-border)] overflow-hidden transition-colors duration-250">
             {event.bannerImage ? (
               <img
                 src={event.bannerImage}
                 alt={event.title}
                 loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
+                decoding="async"
+                className="h-full w-full object-cover transition-transform duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
               />
             ) : (
-              <div className="h-full w-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#E8E8ED] text-[#86868B] px-4 text-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]">
+              <div className="h-full w-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#E8E8ED] text-[#86868B] px-4 text-center transition-transform duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02]">
                 <Calendar className="h-7 w-7 mb-2 text-[#1D1D1F]/40" />
                 <span className="text-[11px] font-semibold uppercase tracking-[0.14em]">{event.category}</span>
               </div>

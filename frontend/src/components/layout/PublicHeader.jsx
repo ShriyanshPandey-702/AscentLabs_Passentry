@@ -28,6 +28,29 @@ export default function PublicHeader() {
   const [quickResults, setQuickResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const searchInputRef = useRef(null);
+  const profileCloseTimer = useRef(null);
+
+  const openProfileMenu = () => {
+    if (profileCloseTimer.current) {
+      clearTimeout(profileCloseTimer.current);
+      profileCloseTimer.current = null;
+    }
+    setSearchOpen(false);
+    setProfileOpen(true);
+  };
+
+  const scheduleCloseProfileMenu = () => {
+    if (profileCloseTimer.current) clearTimeout(profileCloseTimer.current);
+    profileCloseTimer.current = setTimeout(() => {
+      setProfileOpen(false);
+    }, 120);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (profileCloseTimer.current) clearTimeout(profileCloseTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (searchOpen) {
@@ -92,8 +115,8 @@ export default function PublicHeader() {
 
   return (
     <>
-      {/* Fixed 44px Apple Global Nav — glued flush to top: 0 with zero gap */}
-      <header className="fixed top-0 left-0 right-0 z-50 h-11 bg-[#FBFBFD]/85 backdrop-blur-xl backdrop-saturate-150 border-b border-black/8">
+      {/* Fixed 44px Apple Global Nav — hardware-composited surface without heavy per-frame backdrop blur */}
+      <header className="fixed top-0 left-0 right-0 z-50 h-11 bg-[#FBFBFD]/98 border-b border-black/8 transform-gpu">
         <div className="max-w-[1024px] mx-auto px-4 sm:px-6 h-full flex items-center justify-between gap-4">
           {/* Left: Logo */}
           <Link
@@ -161,7 +184,11 @@ export default function PublicHeader() {
                 </Link>
               </div>
             ) : (
-              <div className="relative">
+              <div
+                className="relative"
+                onMouseEnter={openProfileMenu}
+                onMouseLeave={scheduleCloseProfileMenu}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -170,11 +197,19 @@ export default function PublicHeader() {
                   }}
                   aria-expanded={profileOpen}
                   aria-label="Account menu"
-                  className="flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border border-black/10 bg-white/80 hover:bg-white transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full border border-black/10 bg-white/80 hover:bg-white transition-all duration-200 cursor-pointer"
                 >
-                  <span className="h-6 w-6 rounded-full bg-[#1D1D1F] text-white text-[10px] font-semibold flex items-center justify-center">
-                    {getInitials(user.name)}
-                  </span>
+                  {user.profileImage ? (
+                    <img
+                      src={user.profileImage}
+                      alt={user.name}
+                      className="h-6 w-6 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <span className="h-6 w-6 rounded-full bg-[#1D1D1F] text-white text-[10px] font-semibold flex items-center justify-center">
+                      {getInitials(user.name)}
+                    </span>
+                  )}
                   <span className="text-[12px] font-medium text-[#1D1D1F] max-w-[100px] truncate">
                     {user.name.split(" ")[0]}
                   </span>
@@ -182,58 +217,68 @@ export default function PublicHeader() {
 
                 <AnimatePresence>
                   {profileOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 4, scale: 0.97 }}
-                      transition={{ duration: 0.18, ease: APPLE_EASE }}
-                      className="absolute right-0 top-10 w-60 rounded-[18px] border border-black/8 bg-white/95 backdrop-blur-xl shadow-xl py-2 z-50"
-                    >
-                      <div className="px-4 py-2.5 border-b border-black/8 flex items-center gap-3">
-                        <span className="h-8 w-8 rounded-full bg-[#1D1D1F] text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                          {getInitials(user.name)}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-[#1D1D1F] truncate">{user.name}</p>
-                          <p className="text-[11px] text-[#6E6E73] truncate">{user.email}</p>
+                    <div className="absolute right-0 top-full pt-2 z-50">
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                        transition={{ duration: 0.2, ease: APPLE_EASE }}
+                        className="w-60 origin-top-right rounded-[18px] border border-black/8 bg-white shadow-lg py-2"
+                      >
+                        <div className="px-4 py-2.5 border-b border-black/8 flex items-center gap-3">
+                          {user.profileImage ? (
+                            <img
+                              src={user.profileImage}
+                              alt={user.name}
+                              className="h-8 w-8 rounded-full object-cover shrink-0"
+                            />
+                          ) : (
+                            <span className="h-8 w-8 rounded-full bg-[#1D1D1F] text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                              {getInitials(user.name)}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-[#1D1D1F] truncate">{user.name}</p>
+                            <p className="text-[11px] text-[#6E6E73] truncate">{user.email}</p>
+                          </div>
                         </div>
-                      </div>
-                      <Link
-                        to={user.role === "admin" ? "/admin/settings" : "/account"}
-                        onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#1D1D1F] hover:bg-[#F5F5F7]"
-                      >
-                        <UserIcon className="h-3.5 w-3.5 text-[#6E6E73]" />
-                        Account Profile
-                      </Link>
-                      {user.role === "admin" ? (
                         <Link
-                          to="/admin"
+                          to={user.role === "admin" ? "/admin/settings" : "/account"}
                           onClick={() => setProfileOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
                         >
-                          <LayoutDashboard className="h-3.5 w-3.5 text-[#6E6E73]" />
-                          Admin Console
+                          <UserIcon className="h-3.5 w-3.5 text-[#6E6E73]" />
+                          Account Profile
                         </Link>
-                      ) : (
-                        <Link
-                          to="/bookings"
-                          onClick={() => setProfileOpen(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                        {user.role === "admin" ? (
+                          <Link
+                            to="/admin"
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
+                          >
+                            <LayoutDashboard className="h-3.5 w-3.5 text-[#6E6E73]" />
+                            Admin Console
+                          </Link>
+                        ) : (
+                          <Link
+                            to="/bookings"
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#1D1D1F] hover:bg-[#F5F5F7] transition-colors"
+                          >
+                            <Ticket className="h-3.5 w-3.5 text-[#6E6E73]" />
+                            My Bookings
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleLogout}
+                          className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#D70015] hover:bg-[#D70015]/5 text-left transition-colors cursor-pointer"
                         >
-                          <Ticket className="h-3.5 w-3.5 text-[#6E6E73]" />
-                          My Bookings
-                        </Link>
-                      )}
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#D70015] hover:bg-[#D70015]/5 text-left cursor-pointer"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        Sign out
-                      </button>
-                    </motion.div>
+                          <LogOut className="h-3.5 w-3.5" />
+                          Sign out
+                        </button>
+                      </motion.div>
+                    </div>
                   )}
                 </AnimatePresence>
               </div>
@@ -279,14 +324,14 @@ export default function PublicHeader() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={() => setSearchOpen(false)}
-              className="fixed inset-0 top-11 z-40 bg-black/35 backdrop-blur-sm"
+              className="fixed inset-0 top-11 z-40 bg-black/35"
             />
             <motion.div
               initial={{ opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.26, ease: APPLE_EASE }}
-              className="fixed top-11 left-0 right-0 z-40 bg-[#FBFBFD]/98 backdrop-blur-2xl border-b border-black/10 shadow-2xl"
+              transition={{ duration: 0.22, ease: APPLE_EASE }}
+              className="fixed top-11 left-0 right-0 z-40 bg-[#FBFBFD] border-b border-black/10 shadow-lg"
             >
               <div className="max-w-[780px] mx-auto px-4 sm:px-6 py-7 space-y-6">
                 <form onSubmit={handleSearchSubmit} className="flex items-center gap-3 border-b border-black/10 pb-3">
@@ -381,7 +426,7 @@ export default function PublicHeader() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.22, ease: APPLE_EASE }}
-            className="fixed top-11 left-0 right-0 bottom-0 z-40 md:hidden bg-white/98 backdrop-blur-xl px-6 py-6 overflow-y-auto space-y-4"
+            className="fixed top-11 left-0 right-0 bottom-0 z-40 md:hidden bg-white px-6 py-6 overflow-y-auto space-y-4"
           >
             <Link to="/events" onClick={() => setMobileOpen(false)} className="block py-2 text-lg font-semibold text-[#1D1D1F] border-b border-black/8">
               Explore Events

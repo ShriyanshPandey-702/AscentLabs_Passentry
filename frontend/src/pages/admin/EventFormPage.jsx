@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
+import { Calendar, MapPin, ChevronRight } from "lucide-react";
 import AdminLayout from "../../components/layout/AdminLayout.jsx";
 import { eventService } from "../../services/event.service.js";
-import { toDatetimeLocalInput } from "../../utils/format.js";
+import { formatEventDateTime, formatPriceFromPaise, toDatetimeLocalInput } from "../../utils/format.js";
 import { COUNTRIES, getStatesForCountry, getCitiesForState } from "../../data/locations.js";
 import Button from "../../components/ui/Button.jsx";
 import SearchableCombobox from "../../components/ui/SearchableCombobox.jsx";
@@ -121,6 +122,7 @@ export default function EventFormPage() {
 
   const stateOptions = getStatesForCountry(form.country);
   const cityOptions = getCitiesForState(form.country, form.state);
+  const previewPricePaise = Math.max(0, Math.round(Number(form.ticketPriceRupees || 0) * 100));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -184,129 +186,188 @@ export default function EventFormPage() {
       {loading ? (
         <PageSkeleton />
       ) : (
-        <form onSubmit={handleSubmit} className="bg-white border border-black/8 rounded-[22px] p-6 sm:p-8 space-y-8 max-w-3xl">
-          {error && (
-            <div className="p-3.5 rounded-[12px] bg-[#D70015]/10 border border-[#D70015]/20 text-sm text-[#D70015]">
-              {error}
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Basic details</h2>
-            <div>
-              <label htmlFor="ev-title" className="block text-xs font-medium text-[#1D1D1F] mb-1">Title</label>
-              <input id="ev-title" required value={form.title} onChange={setField("title")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <SearchableCombobox
-                id="ev-cat"
-                label="Category"
-                required
-                value={form.category}
-                options={EVENT_CATEGORIES}
-                placeholder="Type or select a category"
-                onChange={(val) => setForm((prev) => ({ ...prev, category: val }))}
-              />
-              <div>
-                <label htmlFor="ev-banner" className="block text-xs font-medium text-[#1D1D1F] mb-1">Banner image URL (optional)</label>
-                <input id="ev-banner" type="url" value={form.bannerImage} onChange={setField("bannerImage")} placeholder="https://..." className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+          {/* Form Column */}
+          <form onSubmit={handleSubmit} className="xl:col-span-8 admin-panel rounded-[24px] p-6 sm:p-8 space-y-8">
+            {error && (
+              <div className="p-3.5 rounded-[12px] bg-[#D70015]/10 border border-[#D70015]/20 text-sm text-[#D70015]">
+                {error}
               </div>
-            </div>
-            <div>
-              <label htmlFor="ev-desc" className="block text-xs font-medium text-[#1D1D1F] mb-1">Description</label>
-              <textarea id="ev-desc" required rows={4} value={form.description} onChange={setField("description")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
-            </div>
-          </div>
+            )}
 
-          <div className="space-y-4">
-            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Location</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-4">
+              <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Basic details</h2>
               <div>
-                <label htmlFor="ev-venue" className="block text-xs font-medium text-[#1D1D1F] mb-1">Venue</label>
-                <input id="ev-venue" required value={form.venue} onChange={setField("venue")} placeholder="e.g. Phoenix Marketcity Courtyard" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                <label htmlFor="ev-title" className="block text-xs font-medium text-[#1D1D1F] mb-1">Title</label>
+                <input id="ev-title" required value={form.title} onChange={setField("title")} placeholder="e.g. Sunburn Arena Night" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SearchableCombobox
+                  id="ev-cat"
+                  label="Category"
+                  required
+                  value={form.category}
+                  options={EVENT_CATEGORIES}
+                  placeholder="Type or select a category"
+                  onChange={(val) => setForm((prev) => ({ ...prev, category: val }))}
+                />
+                <div>
+                  <label htmlFor="ev-banner" className="block text-xs font-medium text-[#1D1D1F] mb-1">Banner image URL (optional)</label>
+                  <input id="ev-banner" type="url" value={form.bannerImage} onChange={setField("bannerImage")} placeholder="https://..." className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
               </div>
               <div>
-                <label htmlFor="ev-addr" className="block text-xs font-medium text-[#1D1D1F] mb-1">Address</label>
-                <input id="ev-addr" required value={form.address} onChange={setField("address")} placeholder="Street, landmark, pincode" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                <label htmlFor="ev-desc" className="block text-xs font-medium text-[#1D1D1F] mb-1">Description</label>
+                <textarea id="ev-desc" required rows={4} value={form.description} onChange={setField("description")} placeholder="Describe the experience, lineup, and entry instructions..." className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <SearchableCombobox
-                id="ev-country"
-                label="Country"
-                required
-                value={form.country}
-                options={COUNTRIES}
-                placeholder="Select country"
-                onChange={handleCountryChange}
-              />
-              <SearchableCombobox
-                id="ev-state"
-                label="State"
-                required
-                value={form.state}
-                options={stateOptions}
-                placeholder={form.country ? `Select state in ${form.country}` : "Select state"}
-                onChange={handleStateChange}
-              />
-              <SearchableCombobox
-                id="ev-city"
-                label="City"
-                required
-                value={form.city}
-                options={cityOptions}
-                placeholder={form.state ? `Select city in ${form.state}` : "Select or type city"}
-                onChange={(val) => setForm((prev) => ({ ...prev, city: val }))}
-              />
-            </div>
-          </div>
+            <div className="space-y-4">
+              <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Location</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="ev-venue" className="block text-xs font-medium text-[#1D1D1F] mb-1">Venue</label>
+                  <input id="ev-venue" required value={form.venue} onChange={setField("venue")} placeholder="e.g. Phoenix Marketcity Courtyard" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
+                <div>
+                  <label htmlFor="ev-addr" className="block text-xs font-medium text-[#1D1D1F] mb-1">Address</label>
+                  <input id="ev-addr" required value={form.address} onChange={setField("address")} placeholder="Street, landmark, pincode" className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
+              </div>
 
-          <div className="space-y-4">
-            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Schedule &amp; Registration window</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="ev-rs" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration start</label>
-                <input id="ev-rs" type="datetime-local" required value={form.registrationStart} onChange={setField("registrationStart")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
-              </div>
-              <div>
-                <label htmlFor="ev-re" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration end</label>
-                <input id="ev-re" type="datetime-local" required value={form.registrationEnd} onChange={setField("registrationEnd")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
-              </div>
-              <div>
-                <label htmlFor="ev-sd" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event start</label>
-                <input id="ev-sd" type="datetime-local" required value={form.startDate} onChange={setField("startDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
-              </div>
-              <div>
-                <label htmlFor="ev-ed" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event end</label>
-                <input id="ev-ed" type="datetime-local" required value={form.endDate} onChange={setField("endDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <SearchableCombobox
+                  id="ev-country"
+                  label="Country"
+                  required
+                  value={form.country}
+                  options={COUNTRIES}
+                  placeholder="Select country"
+                  onChange={handleCountryChange}
+                />
+                <SearchableCombobox
+                  id="ev-state"
+                  label="State"
+                  required
+                  value={form.state}
+                  options={stateOptions}
+                  placeholder={form.country ? `Select state in ${form.country}` : "Select state"}
+                  onChange={handleStateChange}
+                />
+                <SearchableCombobox
+                  id="ev-city"
+                  label="City"
+                  required
+                  value={form.city}
+                  options={cityOptions}
+                  placeholder={form.state ? `Select city in ${form.state}` : "Select or type city"}
+                  onChange={(val) => setForm((prev) => ({ ...prev, city: val }))}
+                />
               </div>
             </div>
-          </div>
 
-          <div className="space-y-4">
-            <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Tickets &amp; Capacity</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="ev-price" className="block text-xs font-medium text-[#1D1D1F] mb-1">Ticket price (₹ INR)</label>
-                <input id="ev-price" type="number" min="0" step="1" required value={form.ticketPriceRupees} onChange={setField("ticketPriceRupees")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
-                <p className="text-[11px] text-[#6E6E73] mt-1">
-                  Stored as {Math.round(Number(form.ticketPriceRupees || 0) * 100)} paise on backend.
+            <div className="space-y-4">
+              <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Schedule &amp; Registration window</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="ev-rs" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration start</label>
+                  <input id="ev-rs" type="datetime-local" required value={form.registrationStart} onChange={setField("registrationStart")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
+                <div>
+                  <label htmlFor="ev-re" className="block text-xs font-medium text-[#1D1D1F] mb-1">Registration end</label>
+                  <input id="ev-re" type="datetime-local" required value={form.registrationEnd} onChange={setField("registrationEnd")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
+                <div>
+                  <label htmlFor="ev-sd" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event start</label>
+                  <input id="ev-sd" type="datetime-local" required value={form.startDate} onChange={setField("startDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
+                <div>
+                  <label htmlFor="ev-ed" className="block text-xs font-medium text-[#1D1D1F] mb-1">Event end</label>
+                  <input id="ev-ed" type="datetime-local" required value={form.endDate} onChange={setField("endDate")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <h2 className="text-sm font-semibold text-[#1D1D1F] border-b border-black/8 pb-2">Tickets &amp; Capacity</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="ev-price" className="block text-xs font-medium text-[#1D1D1F] mb-1">Ticket price (₹ INR)</label>
+                  <input id="ev-price" type="number" min="0" step="1" required value={form.ticketPriceRupees} onChange={setField("ticketPriceRupees")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                  <p className="text-[11px] text-[#6E6E73] mt-1">
+                    Stored as {previewPricePaise} paise on backend.
+                  </p>
+                </div>
+                <div>
+                  <label htmlFor="ev-cap" className="block text-xs font-medium text-[#1D1D1F] mb-1">Total capacity</label>
+                  <input id="ev-cap" type="number" min="1" step="1" required value={form.totalCapacity} onChange={setField("totalCapacity")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button type="submit" loading={submitting} size="lg">
+                {isEdit ? "Save changes" : "Create draft event"}
+              </Button>
+            </div>
+          </form>
+
+          {/* Live Pass Card Preview */}
+          <aside className="xl:col-span-4 xl:sticky xl:top-24 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6E6E73] px-1">
+              Live Card Preview
+            </p>
+            <div className="admin-panel rounded-[24px] overflow-hidden">
+              <div className="px-4 pt-4">
+                <div className="aspect-[16/10] rounded-[16px] bg-[#F5F5F7] border border-black/10 overflow-hidden flex items-center justify-center">
+                  {form.bannerImage ? (
+                    <img src={form.bannerImage} alt="Preview" decoding="async" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="text-center text-[#86868B] px-4">
+                      <Calendar className="h-7 w-7 mx-auto mb-1.5 text-[#1D1D1F]/35" />
+                      <span className="text-[11px] font-semibold uppercase tracking-wider">
+                        {form.category || "Category"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-6 pt-5 pb-6 space-y-2">
+                <p className="text-[12px] font-semibold text-[#0071E3]">
+                  {form.category || "Category"}
                 </p>
-              </div>
-              <div>
-                <label htmlFor="ev-cap" className="block text-xs font-medium text-[#1D1D1F] mb-1">Total capacity</label>
-                <input id="ev-cap" type="number" min="1" step="1" required value={form.totalCapacity} onChange={setField("totalCapacity")} className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/15 text-sm focus:outline-none focus:border-[#0071E3]" />
+                <h3 className="text-[19px] font-semibold tracking-[-0.02em] text-[#1D1D1F] leading-snug line-clamp-2">
+                  {form.title || "Your Event Title"}
+                </h3>
+                <div className="space-y-1 pt-1 text-xs text-[#6E6E73]">
+                  <p className="flex items-center gap-2">
+                    <Calendar className="h-3.5 w-3.5 text-[#86868B]" />
+                    {form.startDate ? formatEventDateTime(form.startDate) : "Select start date & time"}
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <MapPin className="h-3.5 w-3.5 text-[#86868B]" />
+                    {[form.venue, form.city].filter(Boolean).join(", ") || "Venue, City"}
+                  </p>
+                </div>
+                <div className="pt-4 flex items-center justify-between">
+                  <div>
+                    <span className="text-sm font-semibold text-[#1D1D1F]">
+                      {formatPriceFromPaise(previewPricePaise)}
+                    </span>
+                    <span className="text-xs text-[#6E6E73] ml-1">onwards</span>
+                  </div>
+                  <span className="h-8 w-8 rounded-full bg-[#F5F5F7] text-[#1D1D1F] flex items-center justify-center">
+                    <ChevronRight className="h-4 w-4" />
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-
-          <div className="flex justify-end gap-3 pt-2">
-            <Button type="submit" loading={submitting} size="lg">
-              {isEdit ? "Save changes" : "Create draft event"}
-            </Button>
-          </div>
-        </form>
+            <p className="text-[11px] text-[#86868B] px-1">
+              Capacity: {form.totalCapacity || 0} tickets · Starts in Draft mode
+            </p>
+          </aside>
+        </div>
       )}
     </AdminLayout>
   );

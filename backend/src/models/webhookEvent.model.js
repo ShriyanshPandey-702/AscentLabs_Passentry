@@ -45,11 +45,6 @@ const webhookEventSchema = new mongoose.Schema(
     }
 );
 
-// Prevent duplicate webhook events
-webhookEventSchema.index(
-    { eventId: 1 }
-);
-
 // Useful for webhook event history and debugging
 webhookEventSchema.index({
     eventType: 1,

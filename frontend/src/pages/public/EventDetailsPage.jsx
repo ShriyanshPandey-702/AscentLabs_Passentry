@@ -98,7 +98,7 @@ export default function EventDetailsPage() {
         className="rounded-[26px] border border-black/8 bg-[#F5F5F7] aspect-[16/7] max-h-[460px] mb-10"
       >
         {event.bannerImage ? (
-          <img src={event.bannerImage} alt={event.title} className="w-full h-full object-cover" />
+          <img src={event.bannerImage} alt={event.title} decoding="async" className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#E8E8ED] text-[#86868B]">
             <Calendar className="h-10 w-10 mb-2 text-[#1D1D1F]/40" />

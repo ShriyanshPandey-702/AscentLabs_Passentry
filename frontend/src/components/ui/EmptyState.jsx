@@ -3,7 +3,7 @@ import Button from "./Button.jsx";
 
 export default function EmptyState({ icon: Icon, title, description, ctaLabel, ctaTo }) {
   return (
-    <div className="apple-card flex flex-col items-center justify-center text-center py-20 px-6 rounded-[24px] bg-white">
+    <div className="admin-panel flex flex-col items-center justify-center text-center py-20 px-6 rounded-[24px]">
       {Icon && (
         <div className="h-12 w-12 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#1D1D1F] mb-4">
           <Icon className="h-5 w-5" />

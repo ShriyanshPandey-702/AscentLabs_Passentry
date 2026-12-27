@@ -108,7 +108,7 @@ export default function ExploreEventsPage() {
       {/* Filters */}
       <form
         onSubmit={handleApplyFilters}
-        className="apple-card bg-white rounded-[22px] p-4 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+        className="admin-panel rounded-[22px] p-4 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
       >
         <div className="relative">
           <Search className="h-4 w-4 text-[#86868B] absolute left-3.5 top-1/2 -translate-y-1/2" />

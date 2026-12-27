@@ -37,6 +37,8 @@ function ScrollToTop() {
 
 function PublicLayout() {
   const location = useLocation();
+  const isLandingPage = location.pathname === "/";
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F5F7]">
       <PublicHeader />
@@ -47,7 +49,7 @@ function PublicLayout() {
           </PageTransition>
         </AnimatePresence>
       </main>
-      <PublicFooter />
+      {isLandingPage && <PublicFooter />}
     </div>
   );
 }
@@ -157,12 +159,12 @@ function AnimatedRoutes() {
         />
       </Route>
 
-      {/* Admin Protected Routes */}
+      {/* Admin Protected Routes — direct layout without transform wrapper so sticky header/sidebar stay silky smooth */}
       <Route
         path="/admin"
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
-            <PageTransition><AdminDashboardPage /></PageTransition>
+            <AdminDashboardPage />
           </ProtectedRoute>
         }
       />
@@ -170,7 +172,7 @@ function AnimatedRoutes() {
         path="/admin/events"
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
-            <PageTransition><ManageEventsPage /></PageTransition>
+            <ManageEventsPage />
           </ProtectedRoute>
         }
       />
@@ -178,7 +180,7 @@ function AnimatedRoutes() {
         path="/admin/events/new"
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
-            <PageTransition><EventFormPage /></PageTransition>
+            <EventFormPage />
           </ProtectedRoute>
         }
       />
@@ -186,7 +188,7 @@ function AnimatedRoutes() {
         path="/admin/events/:eventId/edit"
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
-            <PageTransition><EventFormPage /></PageTransition>
+            <EventFormPage />
           </ProtectedRoute>
         }
       />
@@ -194,7 +196,7 @@ function AnimatedRoutes() {
         path="/admin/bookings"
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
-            <PageTransition><ManageBookingsPage /></PageTransition>
+            <ManageBookingsPage />
           </ProtectedRoute>
         }
       />
@@ -202,7 +204,7 @@ function AnimatedRoutes() {
         path="/admin/settings"
         element={
           <ProtectedRoute allowedRoles={["admin"]}>
-            <PageTransition><AdminSettingsPage /></PageTransition>
+            <AdminSettingsPage />
           </ProtectedRoute>
         }
       />

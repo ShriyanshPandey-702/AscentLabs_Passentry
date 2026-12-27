@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 
 export const APPLE_EASE = [0.22, 1, 0.36, 1];
 
@@ -8,67 +8,29 @@ export function PageTransition({ children }) {
 
   return (
     <motion.div
-      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-      animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
-      exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-      transition={{ duration: reduced ? 0.15 : 0.38, ease: APPLE_EASE }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduced ? 0.1 : 0.18, ease: "easeOut" }}
     >
       {children}
     </motion.div>
   );
 }
 
-export function AppleReveal({ children, delay = 0, className = "", y = 26 }) {
-  const reduced = useReducedMotion();
-
-  return (
-    <motion.div
-      initial={reduced ? { opacity: 0 } : { opacity: 0, y }}
-      whileInView={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.16 }}
-      transition={{
-        duration: reduced ? 0.15 : 0.65,
-        delay: reduced ? 0 : delay,
-        ease: APPLE_EASE,
-      }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+/**
+ * Lightweight section wrapper without mid-scroll IntersectionObserver / transform churn
+ * so native trackpad & wheel scrolling stays smooth at 60/120fps.
+ */
+export function AppleReveal({ children, className = "" }) {
+  return <div className={className}>{children}</div>;
 }
 
-export function ParallaxFrame({ children, className = "", offset = 60, scaleRange = [1.04, 1] }) {
-  const ref = useRef(null);
-  const reduced = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-
-  const y = useTransform(scrollYProgress, [0, 1], reduced ? [0, 0] : [-offset, offset]);
-  const scale = useTransform(scrollYProgress, [0, 0.5, 1], reduced ? [1, 1, 1] : [scaleRange[0], 1, scaleRange[1]]);
-
-  return (
-    <div ref={ref} className={`overflow-hidden ${className}`}>
-      <motion.div style={{ y, scale }} className="w-full h-full will-change-transform">
-        {children}
-      </motion.div>
-    </div>
-  );
-}
-
-export function ScrollProgressLine() {
-  const { scrollYProgress } = useScroll();
-  const reduced = useReducedMotion();
-  if (reduced) return null;
-
-  return (
-    <motion.div
-      style={{ scaleX: scrollYProgress }}
-      className="fixed top-0 left-0 right-0 h-[2px] bg-[#0071E3] origin-left z-50 pointer-events-none"
-    />
-  );
+/**
+ * Clean clipped cover container without per-frame JS scroll-parallax repaints.
+ */
+export function ParallaxFrame({ children, className = "" }) {
+  return <div className={`overflow-hidden ${className}`}>{children}</div>;
 }
 
 const AURA_PALETTES = [

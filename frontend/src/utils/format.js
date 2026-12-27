@@ -44,3 +44,26 @@ export function toDateInput(dateStr) {
   const offset = d.getTimezoneOffset() * 60000;
   return new Date(d.getTime() - offset).toISOString().slice(0, 10);
 }
+
+/**
+ * Exact seat occupancy ratio in [0, 100] without premature integer rounding.
+ */
+export function getFillRatio(booked, total) {
+  const b = Number(booked) || 0;
+  const t = Number(total) || 0;
+  if (t <= 0 || b <= 0) return 0;
+  return Math.min(100, (b / t) * 100);
+}
+
+/**
+ * Human-readable seat occupancy percentage:
+ * preserves 0.3% instead of rounding 3/1000 down to 0%.
+ */
+export function formatFillPercent(booked, total) {
+  const b = Number(booked) || 0;
+  const t = Number(total) || 0;
+  if (t <= 0 || b <= 0) return "0%";
+  const pct = Math.min(100, (b / t) * 100);
+  if (pct < 0.1) return "<0.1%";
+  return `${Number(pct.toFixed(1))}%`;
+}
