@@ -9,8 +9,7 @@ import { EventCardSkeleton } from "../../components/ui/Skeleton.jsx";
 import EmptyState from "../../components/ui/EmptyState.jsx";
 import ErrorState from "../../components/ui/ErrorState.jsx";
 import { AppleReveal } from "../../components/motion/AppleMotion.jsx";
-
-const CATEGORY_OPTIONS = ["Music", "Comedy", "Workshops", "Tech", "Theatre", "Sports", "Arts & Culture", "Food"];
+import { EVENT_CATEGORIES } from "../../data/categories.js";
 
 export default function ExploreEventsPage() {
   const { categoryParam } = useParams();
@@ -186,7 +185,7 @@ export default function ExploreEventsPage() {
           className="w-full px-3.5 py-2.5 rounded-[12px] border border-black/10 bg-white text-sm focus:outline-none focus:border-[#0071E3]"
         >
           <option value="">All categories</option>
-          {CATEGORY_OPTIONS.map((cat) => (
+          {EVENT_CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>{cat}</option>
           ))}
         </select>

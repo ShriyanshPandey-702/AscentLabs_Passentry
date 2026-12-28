@@ -10,6 +10,7 @@ import {
   getImageUrl,
 } from "../../utils/format.js";
 import { COUNTRIES, getStatesForCountry, getCitiesForState } from "../../data/locations.js";
+import { EVENT_CATEGORIES } from "../../data/categories.js";
 import Button from "../../components/ui/Button.jsx";
 import SearchableCombobox from "../../components/ui/SearchableCombobox.jsx";
 import { PageSkeleton } from "../../components/ui/Skeleton.jsx";
@@ -17,33 +18,6 @@ import { PageSkeleton } from "../../components/ui/Skeleton.jsx";
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_EVENT_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_GALLERY_IMAGES = 10;
-
-const EVENT_CATEGORIES = [
-  "Music",
-  "Comedy",
-  "Workshops",
-  "Tech",
-  "Theatre",
-  "Sports",
-  "Arts & Culture",
-  "Food",
-  "Concerts",
-  "Festivals",
-  "Nightlife",
-  "Conferences",
-  "Hackathons",
-  "Stand-up",
-  "Cinema & Film",
-  "Fitness & Wellness",
-  "Gaming & Esports",
-  "Photography",
-  "Literature & Books",
-  "Networking",
-  "Startup & Business",
-  "Charity & Community",
-  "Kids & Family",
-  "Dance & Performing Arts",
-];
 
 export default function EventFormPage() {
   const { eventId } = useParams();

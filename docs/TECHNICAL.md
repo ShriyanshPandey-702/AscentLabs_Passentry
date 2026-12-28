@@ -79,7 +79,7 @@ flowchart LR
     API --> DB[("MongoDB\n(Replica Set / ACID)")]
     API --> RZP["Razorpay\nOrders · Verify · Webhooks · Refunds"]
     API --> CLD["Cloudinary\nAvatars · Banners · Galleries"]
-    API --> SMTP["Nodemailer SMTP\nVerify & Reset Emails"]
+    API --> MAIL["Resend HTTPS API\n(Nodemailer SMTP fallback)"]
     API --> Cron["Booking Expiry Scheduler\n(Background Sweep)"]
     Cron --> DB
 ```
@@ -129,7 +129,7 @@ sequenceDiagram
 
 | Layer | Technologies |
 | --- | --- |
-| **Backend** | Node.js (ES Modules), Express 5, Mongoose 9, Zod 4, `bcryptjs`, JWT, Nodemailer, Helmet, CORS, `express-rate-limit` |
+| **Backend** | Node.js (ES Modules), Express 5, Mongoose 9, Zod 4, `bcryptjs`, JWT, Resend HTTPS API (Nodemailer fallback), Helmet, CORS, `express-rate-limit` |
 | **Payments** | Razorpay SDK (`orders`, `payments.fetch`, `payments.refund`, `refunds.fetch`, raw-body HMAC-SHA256 webhooks) |
 | **Tickets & Security** | `qrcode`, Node `crypto` (AES-256-GCM encryption + SHA-256 verification hashes + `timingSafeEqual`) |
 | **Media** | Multer (`memoryStorage`, magic-byte header validation), Cloudinary (`upload_stream` & `destroy`) |
@@ -219,7 +219,11 @@ JWT_EXPIRES_IN=7d
 EMAIL_VERIFICATION_EXPIRES=15m
 PASSWORD_RESET_EXPIRES=15m
 
-# Email (Nodemailer SMTP)
+# Email (Resend HTTPS API - recommended for Render / production)
+RESEND_API_KEY=re_your_resend_api_key
+EMAIL_FROM=PassEntry <onboarding@resend.dev>
+
+# Optional fallback: Email (Nodemailer SMTP - used only when RESEND_API_KEY is not set)
 EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USER=your_email@example.com
@@ -257,7 +261,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 - **MongoDB replica set** (MongoDB Atlas or a local single-node replica set — required for transactions)
 - **Razorpay Test Mode** account (and optional `ngrok` tunnel for webhook testing at `/api/v1/payment/webhook`)
 - **Cloudinary** account for avatar, banner, and gallery uploads
-- **SMTP** credentials (e.g., Gmail App Password) for verification and password-reset emails
+- **Resend** API key (recommended for Render Free Tier / production) or optional **SMTP** credentials (e.g., Gmail App Password) for local development
 
 ### 1. Run the Backend
 

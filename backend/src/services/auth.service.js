@@ -60,6 +60,13 @@ const registerUser = async (userData) => {
     try{
         await sendVerificationEmail(email, verificationToken);
     } catch (error) {
+        console.error("[auth.registerUser] Failed to send verification email:", {
+            code: error?.code,
+            command: error?.command,
+            responseCode: error?.responseCode,
+            message: error?.message
+        });
+
         // Remove the account if the verification email could not be sent.
         // The user can retry registration afterwards.
         await user.deleteOne();
@@ -165,6 +172,13 @@ const resendVerificationEmail = async(email) => {
     try{
         await sendVerificationEmail(email, verificationToken);
     } catch (error) {
+        console.error("[auth.resendVerificationEmail] Failed to send verification email:", {
+            code: error?.code,
+            command: error?.command,
+            responseCode: error?.responseCode,
+            message: error?.message
+        });
+
         throw new ApiError(
             500,
             "Unable to send verification email. Please try again."
@@ -249,6 +263,12 @@ const forgotPassword = async (email) => {
     try {
         await sendPasswordResetEmail(email, resetToken);
     } catch (error) {
+        console.error("[auth.forgotPassword] Failed to send password reset email:", {
+            code: error?.code,
+            command: error?.command,
+            responseCode: error?.responseCode,
+            message: error?.message
+        });
 
         // Remove reset token if email sending fails
         user.passwordResetToken = undefined;
