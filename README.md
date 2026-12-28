@@ -57,7 +57,7 @@ Screenshots are not added yet. Place your captures under `docs/screenshots/` and
 | --- | --- |
 | **Frontend** | React, Vite, Tailwind CSS, React Router, Framer Motion |
 | **Backend** | Node.js, Express.js, MongoDB, Mongoose, Zod |
-| **Integrations** | Razorpay, Cloudinary, Resend (Nodemailer fallback) |
+| **Integrations** | Razorpay, Cloudinary, Brevo (Nodemailer fallback) |
 | **Security** | JWT, bcryptjs, AES-256-GCM, SHA-256 |
 | **Testing** | Node.js built-in test runner (`node:test`) |
 
@@ -109,7 +109,7 @@ AscentLabs_Passentry/
 ### Prerequisites
 - Node.js 20+ and npm
 - MongoDB replica set (e.g., MongoDB Atlas or local single-node replica set)
-- Razorpay Test Mode, Cloudinary, and Resend (or SMTP) credentials
+- Razorpay Test Mode, Cloudinary, and Brevo (or SMTP) credentials
 
 ### 1. Clone and install
 
@@ -149,11 +149,11 @@ MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/passentry?
 JWT_SECRET=replace_with_a_long_random_secret
 JWT_EXPIRES_IN=7d
 
-# Email (Resend HTTPS API - recommended for Render / production)
-RESEND_API_KEY=re_your_resend_api_key
-EMAIL_FROM=PassEntry <onboarding@resend.dev>
+# Email (Brevo HTTPS API - recommended for Render / production)
+BREVO_API_KEY=xkeysib_your_brevo_api_key
+EMAIL_FROM=PassEntry <your_verified_sender@gmail.com>
 
-# Optional fallback: Email (Nodemailer SMTP - used only when RESEND_API_KEY is not set)
+# Optional fallback: Email (Nodemailer SMTP - used only when BREVO_API_KEY is not set)
 EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USER=your_email@example.com

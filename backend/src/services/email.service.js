@@ -8,39 +8,59 @@ const getFrontendBaseUrl = () => {
     return raw.replace(/\/+$/, "");
 };
 
-const sendWithResend = async ({ to, subject, html }) => {
-    const apiKey = process.env.RESEND_API_KEY;
-    const from =
-        process.env.EMAIL_FROM || "PassEntry <onboarding@resend.dev>";
+const parseSender = (rawSender) => {
+    const fallbackEmail = process.env.EMAIL_USER || "noreply@passentry.app";
+    if (!rawSender) {
+        return { name: "PassEntry", email: fallbackEmail };
+    }
 
-    const response = await fetch("https://api.resend.com/emails", {
+    const match = rawSender.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+    if (match) {
+        return {
+            name: match[1] || "PassEntry",
+            email: match[2].trim()
+        };
+    }
+
+    return {
+        name: "PassEntry",
+        email: rawSender.trim()
+    };
+};
+
+const sendWithBrevo = async ({ to, subject, html }) => {
+    const apiKey = process.env.BREVO_API_KEY;
+    const sender = parseSender(process.env.EMAIL_FROM || process.env.EMAIL_USER);
+
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json"
+            "api-key": apiKey,
+            "Content-Type": "application/json",
+            accept: "application/json"
         },
         body: JSON.stringify({
-            from,
-            to: [to],
+            sender,
+            to: [{ email: to }],
             subject,
-            html
+            htmlContent: html
         }),
         signal: AbortSignal.timeout(15000)
     });
 
     if (!response.ok) {
-        let errorMessage = `Resend API error (${response.status})`;
+        let errorMessage = `Brevo API error (${response.status})`;
         try {
             const data = await response.json();
             if (data?.message) {
-                errorMessage = `Resend API error (${response.status}): ${data.message}`;
+                errorMessage = `Brevo API error (${response.status}): ${data.message}`;
             }
         } catch {
             // Ignore JSON parse errors on error response body
         }
 
         const error = new Error(errorMessage);
-        error.code = "RESEND_ERROR";
+        error.code = "BREVO_ERROR";
         error.responseCode = response.status;
         throw error;
     }
@@ -49,8 +69,8 @@ const sendWithResend = async ({ to, subject, html }) => {
 };
 
 const sendEmail = async ({ to, subject, html }) => {
-    if (process.env.RESEND_API_KEY) {
-        return sendWithResend({ to, subject, html });
+    if (process.env.BREVO_API_KEY) {
+        return sendWithBrevo({ to, subject, html });
     }
 
     return transporter.sendMail({
