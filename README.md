@@ -1,6 +1,6 @@
 <div align="center">
 
-# PassEntry
+<h1><img src="docs/passentry-logo.png" alt="PassEntry Logo" width="36" height="36" align="absmiddle" /> PassEntry</h1>
 
 PassEntry is a full-stack event management and digital ticket booking platform that allows users to discover events, book tickets, make secure payments, and access digital QR passes, while organizers can manage events, monitor bookings, and verify attendees.
 
