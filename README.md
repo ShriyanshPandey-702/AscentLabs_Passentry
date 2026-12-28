@@ -10,7 +10,7 @@ PassEntry is a full-stack event management and digital ticket booking platform t
 [![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451)](https://razorpay.com/)
 
-[Technical Docs](docs/TECHNICAL.md) · [Repository](https://github.com/ShriyanshPandey-702/AscentLabs_Passentry)
+[Live Demo](https://ascent-labs-passentry.vercel.app) · [Technical Docs](docs/TECHNICAL.md) · [Repository](https://github.com/ShriyanshPandey-702/AscentLabs_Passentry)
 
 </div>
 
@@ -18,16 +18,17 @@ PassEntry is a full-stack event management and digital ticket booking platform t
 
 ## Screenshots
 
-Screenshots are not added yet. Place your captures under `docs/screenshots/` and uncomment the examples below:
+| Landing Page | Sign In |
+| :---: | :---: |
+| ![Landing Page](docs/screenshots/landing.jpg) | ![Sign In](docs/screenshots/signin.jpg) |
 
-<!--
-![Landing Page](docs/screenshots/landing.png)
-![Events Listing](docs/screenshots/events.png)
-![Event Details](docs/screenshots/event-details.png)
-![Booking Pass](docs/screenshots/booking-pass.png)
-![Admin Dashboard](docs/screenshots/admin-dashboard.png)
-![QR Scanner](docs/screenshots/qr-scanner.png)
--->
+| Create Account | Explore Events |
+| :---: | :---: |
+| ![Create Account](docs/screenshots/signup.jpg) | ![Explore Events](docs/screenshots/events.jpg) |
+
+| Event Details | Booking & Checkout |
+| :---: | :---: |
+| ![Event Details](docs/screenshots/event-details.jpg) | ![Booking & Checkout](docs/screenshots/booking-checkout.jpg) |
 
 ---
 

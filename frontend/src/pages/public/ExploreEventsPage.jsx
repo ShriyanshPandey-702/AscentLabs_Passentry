@@ -18,7 +18,7 @@ export default function ExploreEventsPage() {
 
   const [searchInput, setSearchInput] = useState(searchParams.get("search") || "");
   const [cityInput, setCityInput] = useState(searchParams.get("city") || "");
-  const [viewMode, setViewMode] = useState("grid"); // "grid" | "scroll"
+  const [viewMode, setViewMode] = useState("scroll"); // "grid" | "scroll"
   const category = categoryParam ? decodeURIComponent(categoryParam) : searchParams.get("category") || "";
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
 
@@ -39,7 +39,7 @@ export default function ExploreEventsPage() {
     try {
       const res = await eventService.getPublicEvents({
         page: viewMode === "scroll" ? 1 : page,
-        limit: viewMode === "scroll" ? 30 : 9,
+        limit: viewMode === "scroll" ? 48 : 9,
         search: searchParams.get("search") || undefined,
         city: searchParams.get("city") || undefined,
         category: category || undefined,

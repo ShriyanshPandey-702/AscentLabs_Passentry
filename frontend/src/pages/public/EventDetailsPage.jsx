@@ -113,7 +113,9 @@ export default function EventDetailsPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-3">
               <Badge status="completed">{event.category}</Badge>
-              <Badge status={event.status}>{event.status}</Badge>
+              {event.status && event.status !== "published" && (
+                <Badge status={event.status}>{event.status}</Badge>
+              )}
             </div>
             <h1 className="text-[32px] sm:text-[44px] font-bold text-[#1D1D1F] tracking-[-0.03em] leading-[1.08]">
               {event.title}
