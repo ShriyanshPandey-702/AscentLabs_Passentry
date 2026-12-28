@@ -12,9 +12,10 @@ export default defineConfig({
 
     proxy: {
       "/api": {
-        target: "http://localhost:3000",
+        target: "https://ascentlabs-passentry.onrender.com",
         changeOrigin: true,
       },
     },
   },
 });
+
