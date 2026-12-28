@@ -180,6 +180,10 @@ BOOKING_EXPIRY_CHECK_INTERVAL_MS=60000
 > ```bash
 > node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 > ```
+>
+> **Email & Production Notes:**
+> - **Brevo:** Verify the `EMAIL_FROM` address as a sender in your Brevo dashboard (no custom domain required). Use a **Transactional email → All** restricted API key for `BREVO_API_KEY`.
+> - **Render Deployment:** Set `FRONTEND_URL` and `CLIENT_URL` to your deployed frontend URL (e.g., `https://ascent-labs-passentry.vercel.app`) in Render's Environment settings so email verification and password reset links don't point to `localhost:5173`. Keep them as `http://localhost:5173` in local `backend/.env`.
 
 ### 3. Run the app
 
