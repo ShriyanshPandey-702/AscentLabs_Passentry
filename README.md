@@ -1,24 +1,140 @@
+<div align="center">
+
 # PassEntry
 
-PassEntry is a full-stack event management and ticket booking platform built with **Node.js**, **Express 5**, **MongoDB/Mongoose**, **React 19**, and **Vite**. It supports role-based workflows for attendees (`user`) and organizers (`admin`), atomic seat reservation with a 10-minute payment window, **Razorpay** payments, webhooks, and refunds, **Cloudinary** image uploads, and **encrypted QR-code passes** with atomic gate check-in.
+**Live experiences. Effortlessly booked.**
+
+A full-stack event management and ticket booking platform built with **Node.js**, **Express 5**, **MongoDB**, **React 19**, and **Vite** — featuring atomic seat reservations, Razorpay payments & refunds, Cloudinary media uploads, and encrypted QR-code passes with real-time gate check-in.
+
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Express](https://img.shields.io/badge/Express-5.x-000000?logo=express&logoColor=white)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Tests](https://img.shields.io/badge/Backend%20Tests-43%20passing-00802B)](#testing)
+
+</div>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Architecture](#architecture)
+- [Booking & Ticket Lifecycle](#booking--ticket-lifecycle)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Frontend Routes](#frontend-routes)
+- [Environment Variables](#environment-variables)
+- [Getting Started](#getting-started)
+- [API Reference (`/api/v1`)](#api-reference-apiv1)
+- [Testing](#testing)
+- [Security & Reliability](#security--reliability)
+
+---
+
+## Overview
+
+PassEntry provides two cohesive role-based experiences under one platform:
+
+- **Attendees (`user`):** Discover live events, switch between grid and horizontal scroll views, lock seats for 10 minutes during checkout, pay in INR via Razorpay, celebrate confirmed bookings, and display/download encrypted per-attendee QR passes.
+- **Organizers (`admin`):** Launch events with Cloudinary banners and galleries, monitor live revenue and capacity charts, inspect bookings and initiate full/partial refunds, and verify attendee QR passes at the gate with duplicate-entry protection.
+
+---
+
+## Key Features
+
+### Attendee Experience
+- **Modern Editorial UI:** Full-bleed hero with Ken Burns zoom-in photography, hover-responsive showcase cards, a 3-pass fanning deck (hover on desktop, tap-to-cycle on mobile), and clean, user-friendly copy.
+- **Discovery & Browsing:** Case-insensitive, substring-safe search, category/city filters, and a **Grid / Scroll** view toggle (classic 3-column grid or Apple Store-style horizontal snap-scrolling rows).
+- **Split Glass Auth:** Light frosted-glass Sign in and Sign up pages with dedicated festival imagery, fixed card sizing, and clear required-field indicators (`*`).
+- **Complete Account Lifecycle:** Registration, email verification, resend verification, login/logout with HTTP-only JWT cookies, forgot/reset password, profile editing, password change, and **Cloudinary avatar uploads** (JPEG/PNG/WebP, max 2 MB).
+- **Wallet-Style Booking Pass:**
+  - Atomic seat reservation with a live **10-minute `MM:SS` countdown timer**
+  - One-click **Copy Booking ID**, Google Maps venue link, and collapsible cancellation form
+  - Confetti celebration animation on confirmation (respects `prefers-reduced-motion`)
+  - On-demand per-attendee **QR code rendering** and **PNG download**
+
+### Organizer Console
+- **Live Analytics Dashboard:** Revenue, ticket demand, and capacity utilization charts plus event-wise recent bookings.
+- **Event Management:** Full lifecycle (`draft` → `published` → `completed` / `cancelled`), owner-scoped edits, and safe deletion (only when no bookings exist, with automatic Cloudinary cleanup).
+- **Cloudinary Media Manager:** Upload, replace, and delete event banners (max 5 MB) and up to **10 gallery images** per event with live preview and partial-failure rollback.
+- **Bookings & Refunds:** Filter bookings by event/status, inspect payment history, and issue **full or partial Razorpay refunds** (full refund of the primary payment automatically invalidates active tickets).
+- **Interactive Gate Check-In (`/admin/verify-ticket`):**
+  - 3 scan modes: **Token** (64-char counter + Paste/Clear), **Image** (drag & drop QR decoding), and **Camera** (live viewfinder scanner)
+  - Live session counters (`Session Scans`, `Approved`, `Denied / Duplicate`, `Last Scan`)
+  - Distinct result cards with formatted local timestamps and toggleable audio feedback chimes
+  - Filterable recent gate scan feed (`All` / `Approved` / `Denied`)
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Client["React 19 + Vite Frontend\n(localhost:5173)"] -->|/api/v1 proxy| API["Express 5 API\n(localhost:3000)"]
+    API --> Auth["JWT HTTP-only Cookie\n& Role Guards"]
+    API --> DB[("MongoDB\n(Replica Set / ACID)")]
+    API --> RZP["Razorpay\nOrders · Verify · Webhooks · Refunds"]
+    API --> CLD["Cloudinary\nAvatars · Banners · Galleries"]
+    API --> SMTP["Nodemailer SMTP\nVerify & Reset Emails"]
+    API --> Cron["Booking Expiry Scheduler\n(Background Sweep)"]
+    Cron --> DB
+```
+
+---
+
+## Booking & Ticket Lifecycle
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as React Frontend
+    participant BE as PassEntry API
+    participant DB as MongoDB (ACID)
+    participant RZP as Razorpay
+    actor Admin
+
+    User->>FE: Select tickets & click Book
+    FE->>BE: POST /api/v1/bookings
+    BE->>DB: Reserve seats & create pending booking (10-min expiry)
+    DB-->>BE: bookingId
+    BE-->>FE: 201 Created
+
+    User->>FE: Click Pay
+    FE->>BE: POST /api/v1/payment/create-order
+    BE->>RZP: Create (or reuse pending) order
+    RZP-->>BE: order_id, amount, currency
+    BE-->>FE: Checkout options
+    FE->>RZP: Complete payment
+    RZP-->>FE: payment_id, order_id, signature
+
+    FE->>BE: POST /api/v1/payment/verify
+    BE->>RZP: Fetch authoritative payment status
+    BE->>DB: Mark captured, confirm booking & mint encrypted QR tickets
+    DB-->>BE: Confirmed + tickets
+    BE-->>FE: 200 OK (triggers confetti & QR pass view)
+
+    User->>Admin: Present QR pass at venue
+    Admin->>BE: POST /api/v1/tickets/verify
+    BE->>DB: SHA-256 lookup & atomic active → used update
+    DB-->>BE: Check-in approved (or 409 if already scanned)
+```
 
 ---
 
 ## Tech Stack
 
-### Backend (`backend/`)
-- **Runtime & Framework:** Node.js (ES Modules), Express 5
-- **Database:** MongoDB with Mongoose 9 (multi-document ACID transactions via replica set)
-- **Authentication & Validation:** JWT in HTTP-only cookies, `bcryptjs`, Zod 4
-- **Payments:** Razorpay SDK (Orders, Checkout verification, HMAC-SHA256 webhooks, full/partial refunds)
-- **Tickets:** `qrcode`, Node `crypto` (AES-256-GCM encrypted tokens + SHA-256 hashed lookups)
-- **Media:** Multer (`memoryStorage`), Cloudinary (`upload_stream` & `destroy`)
-- **Email & Security:** Nodemailer (SMTP), Helmet, CORS, `cookie-parser`, `express-rate-limit`
-- **Testing:** Built-in `node:test` runner (7 suites, 43 tests)
-
-### Frontend (`frontend/`)
-- **Framework:** React 19, Vite 6, React Router 7
-- **Styling & Motion:** Tailwind CSS 4, Framer Motion, Lucide React
+| Layer | Technologies |
+| --- | --- |
+| **Backend** | Node.js (ES Modules), Express 5, Mongoose 9, Zod 4, `bcryptjs`, JWT, Nodemailer, Helmet, CORS, `express-rate-limit` |
+| **Payments** | Razorpay SDK (`orders`, `payments.fetch`, `payments.refund`, `refunds.fetch`, raw-body HMAC-SHA256 webhooks) |
+| **Tickets & Security** | `qrcode`, Node `crypto` (AES-256-GCM encryption + SHA-256 verification hashes + `timingSafeEqual`) |
+| **Media** | Multer (`memoryStorage`, magic-byte header validation), Cloudinary (`upload_stream` & `destroy`) |
+| **Frontend** | React 19, Vite 6, React Router 7, Tailwind CSS 4, Framer Motion, Lucide React |
+| **Testing** | Node built-in `node:test` runner (7 suites, 43 automated tests) |
 
 ---
 
@@ -31,59 +147,61 @@ AscentLabs_Passentry/
 │   │   ├── config/          # db.js, cloudinary.js, razorpay.js, mail.js
 │   │   ├── controllers/     # auth, user, event, booking, payment, webhook, ticket
 │   │   ├── middlewares/     # auth, role, validate, upload, razorpayWebhook, error, notFound
-│   │   ├── models/          # user, event, booking, payment, webhookEvent, ticket (+ future schemas)
+│   │   ├── models/          # user, event, booking, payment, webhookEvent, ticket
 │   │   ├── repository/      # MongoDB data-access layer
-│   │   ├── routes/          # Express route definitions mounted under /api/v1
-│   │   ├── services/        # Business logic + booking expiry scheduler + Cloudinary/email
+│   │   ├── routes/          # Express routers mounted under /api/v1
+│   │   ├── services/        # Business logic, expiry scheduler, Cloudinary, email, webhooks
 │   │   ├── utils/           # ApiError, ApiResponse, asyncHandler, token helpers
-│   │   ├── validators/      # Zod request/query/param schemas
+│   │   ├── validators/      # Zod body, query, and param schemas
 │   │   ├── app.js           # Express app & middleware pipeline
 │   │   └── index.js         # Server bootstrap & graceful shutdown
-│   ├── tests/               # Automated integration & concurrency test suites
+│   ├── tests/               # Integration & concurrency test suites (passentry_test DB)
 │   ├── .env.example
 │   └── package.json
 └── frontend/
+    ├── public/images/       # Static hero & auth photography
     ├── src/
-    │   ├── components/      # Layout, auth guards, event cards, UI primitives, motion
+    │   ├── components/
+    │   │   ├── admin/       # StocksChart
+    │   │   ├── auth/        # AuthGlassShell, ProtectedRoute
+    │   │   ├── events/      # CategoryTile, EventCard, EventCarouselRow
+    │   │   ├── layout/      # PublicHeader, PublicFooter, AdminLayout
+    │   │   ├── motion/      # AppleMotion primitives
+    │   │   ├── ui/          # Badge, BookingConfetti, Button, EmptyState, ErrorState, PassEntryLogo, SearchableCombobox, Skeleton
+    │   │   └── user/        # AccountSettingsForms
     │   ├── context/         # AuthContext (HTTP-only cookie session)
-    │   ├── data/            # Country/state/city location options
-    │   ├── pages/           # public/, auth/, user/, admin/
-    │   ├── services/        # API client + auth, user, event, booking, payment, ticket services
+    │   ├── data/            # Country / state / city dataset
+    │   ├── pages/
+    │   │   ├── public/      # HomePage, ExploreEventsPage, EventDetailsPage
+    │   │   ├── auth/        # LoginPage, RegisterPage, VerifyEmailPage, ForgotPasswordPage, ResetPasswordPage
+    │   │   ├── user/        # MyBookingsPage, BookingDetailsPage, ProfilePage
+    │   │   └── admin/       # AdminDashboardPage, ManageEventsPage, EventFormPage, ManageBookingsPage, VerifyTicketPage, AdminSettingsPage
+    │   ├── services/        # api, auth, user, event, booking, payment, ticket services
     │   ├── styles/
-    │   ├── utils/           # Currency/date/image URL/color helpers
+    │   ├── utils/           # format, imageColor
     │   ├── App.jsx
     │   └── main.jsx
-    ├── vite.config.js       # Proxies /api to http://localhost:3000
+    ├── vite.config.js       # Proxies /api -> http://localhost:3000
     └── package.json
 ```
 
 ---
 
-## Features
+## Frontend Routes
 
-### Attendee (`user`)
-- Register, verify email, resend verification, sign in/out, forgot/reset password
-- Manage profile details, password, and **Cloudinary profile avatar** (upload, replace, remove)
-- Browse, search (case-insensitive & substring-safe), filter, and paginate published events
-- View event details, venue info, registration windows, and event photo galleries
-- Book multiple tickets atomically (server-side paise pricing, 10-minute seat lock)
-- Pay via **Razorpay Checkout** with server-side signature and API verification
-- Cancel pending bookings (releases reserved capacity)
-- View confirmed bookings and render per-attendee **QR passes** on demand
-
-### Organizer (`admin`)
-- Organizer dashboard with live revenue, ticket demand, capacity metrics, and recent bookings
-- Create, edit, publish, cancel, complete, and delete eligible events
-- Upload/replace/remove **Cloudinary event banners** and up to **10 gallery images** per event
-- View all bookings or filter by event and status
-- Inspect Razorpay payment records and initiate **full or partial refunds**
-- Verify attendee QR passes at the **Gate Check-In** console (`/admin/verify-ticket`) with double-scan prevention
+| Access | Routes |
+| --- | --- |
+| **Public** | `/events`, `/events/category/:categoryParam`, `/explore`, `/events/:eventId`, `/verify-email/:token` |
+| **Guest Only** | `/` (Landing), `/login`, `/register`, `/forgot-password`, `/reset-password/:token` |
+| **User (`user`)** | `/bookings`, `/bookings/:bookingId` (aliases: `/my-bookings`, `/my-bookings/:bookingId`) |
+| **Authenticated** | `/account` (alias: `/profile`) |
+| **Admin (`admin`)** | `/admin`, `/admin/events`, `/admin/events/new`, `/admin/events/:eventId/edit`, `/admin/bookings`, `/admin/verify-ticket`, `/admin/settings` |
 
 ---
 
 ## Environment Variables
 
-Copy `backend/.env.example` to `backend/.env` and fill in your values:
+Copy `backend/.env.example` to `backend/.env` and configure:
 
 ```env
 # Server
@@ -124,49 +242,43 @@ CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 ```
 
-> Generate a valid 64-character hex key for `TICKET_TOKEN_ENCRYPTION_KEY`:
-> ```bash
-> node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-> ```
+Generate a valid 64-character hex key for `TICKET_TOKEN_ENCRYPTION_KEY`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 20+ (tested on Node 26)
-- MongoDB replica set (e.g., MongoDB Atlas or local single-node replica set — required for transactions)
-- Razorpay Test Mode credentials
-- Cloudinary account credentials
-- SMTP credentials for verification & password reset emails
+- **Node.js** 20+
+- **MongoDB replica set** (MongoDB Atlas or a local single-node replica set — required for transactions)
+- **Razorpay Test Mode** account (and optional `ngrok` tunnel for webhook testing at `/api/v1/payment/webhook`)
+- **Cloudinary** account for avatar, banner, and gallery uploads
+- **SMTP** credentials (e.g., Gmail App Password) for verification and password-reset emails
 
-### 1. Start the Backend
+### 1. Run the Backend
 
 ```bash
 cd backend
 npm install
-cp .env.example .env   # then populate the required variables
-npm run dev            # starts on http://localhost:3000
+cp .env.example .env   # populate your credentials
+npm run dev            # http://localhost:3000
 ```
 
-For production:
-```bash
-npm start
-```
+For production: `npm start`
 
-### 2. Start the Frontend
+### 2. Run the Frontend
 
 ```bash
 cd frontend
 npm install
-npm run dev            # starts on http://localhost:5173 (proxies /api -> localhost:3000)
+npm run dev            # http://localhost:5173 (proxies /api -> localhost:3000)
 ```
 
-For production build:
-```bash
-npm run build
-npm run preview
-```
+For production build: `npm run build` · preview: `npm run preview`
 
 ---
 
@@ -175,23 +287,23 @@ npm run preview
 ### Auth — `/api/v1/auth`
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
-| `POST` | `/register` | Public | Register a new user account & send verification email |
-| `POST` | `/verify-email/:token` | Public | Verify email using token from email link |
+| `POST` | `/register` | Public | Register a new user & send verification email |
+| `POST` | `/verify-email/:token` | Public | Verify email using link token |
 | `POST` | `/resend/verification` | Public | Resend email verification link |
-| `POST` | `/login` | Public | Authenticate and set HTTP-only JWT cookie |
+| `POST` | `/login` | Public | Authenticate & set HTTP-only JWT cookie |
 | `POST` | `/logout` | Public | Clear authentication cookie |
 | `GET` | `/me` | Auth | Return currently authenticated user |
 | `POST` | `/forgot-password` | Public | Send password reset email |
-| `POST` | `/reset-password/:token` | Public | Reset password using reset token |
+| `POST` | `/reset-password/:token` | Public | Reset password with token |
 
 ### Users & Profile — `/api/v1/users`
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
 | `GET` | `/profile` | Auth | Fetch logged-in user's profile |
-| `PATCH` | `/profile` | Auth | Update name, email, or external profile image URL |
-| `PATCH` | `/profile/image` | Auth | Upload/replace profile avatar via Cloudinary (`avatar`, max 2 MB) |
-| `DELETE` | `/profile/image` | Auth | Remove profile avatar from DB and Cloudinary |
-| `PATCH` | `/change-password` | Auth | Change password with current password check |
+| `PATCH` | `/profile` | Auth | Update name, email, or external image URL |
+| `PATCH` | `/profile/image` | Auth | Upload/replace avatar via Cloudinary (`avatar`, max 2 MB) |
+| `DELETE` | `/profile/image` | Auth | Remove avatar from DB & Cloudinary |
+| `PATCH` | `/change-password` | Auth | Change password with current password verification |
 
 ### Events — `/api/v1/events`
 | Method | Endpoint | Access | Description |
@@ -208,9 +320,9 @@ npm run preview
 | `PATCH` | `/:eventId/publish` | Admin (owner) | Publish a draft event |
 | `PATCH` | `/:eventId/cancel` | Admin (owner) | Cancel a draft or published event |
 | `PATCH` | `/:eventId/complete` | Admin (owner) | Mark a published event completed after `endDate` |
-| `PATCH` | `/:eventId/banner` | Admin (owner) | Upload/replace event banner via Cloudinary (`banner`, max 5 MB) |
+| `PATCH` | `/:eventId/banner` | Admin (owner) | Upload/replace event banner (`banner`, max 5 MB) |
 | `DELETE` | `/:eventId/banner` | Admin (owner) | Remove event banner |
-| `POST` | `/:eventId/images` | Admin (owner) | Upload gallery images (`images`, max 5 MB each, 10 total per event) |
+| `POST` | `/:eventId/images` | Admin (owner) | Upload gallery images (`images`, max 5 MB each, 10 max/event) |
 | `DELETE` | `/:eventId/images/:imageId` | Admin (owner) | Delete a single gallery image |
 
 ### Bookings — `/api/v1/bookings`
@@ -228,9 +340,9 @@ npm run preview
 | --- | --- | --- | --- |
 | `POST` | `/webhook` | Razorpay | Raw-body HMAC-SHA256 webhook handler (payment & refund events) |
 | `POST` | `/create-order` | User | Create or reuse active pending Razorpay order |
-| `POST` | `/verify` | User | Verify Checkout signature + Razorpay API status, confirm booking & generate tickets |
+| `POST` | `/verify` | User | Verify Checkout signature + Razorpay API status, confirm booking & mint tickets |
 | `POST` | `/refund` | Admin | Initiate a full or partial Razorpay refund |
-| `GET` | `/booking/:bookingId` | Admin | Inspect payment and refund history for a booking |
+| `GET` | `/booking/:bookingId` | Admin | Inspect payment & refund history for a booking |
 
 ### QR Tickets — `/api/v1/tickets`
 | Method | Endpoint | Access | Description |
@@ -244,28 +356,30 @@ npm run preview
 
 ## Testing
 
-The backend includes automated integration and concurrency tests in `backend/tests/` running against an isolated `passentry_test` MongoDB database with mocked Razorpay, Cloudinary, and SMTP transports:
+The backend includes **43 automated integration & concurrency tests** in `backend/tests/` running against an isolated `passentry_test` MongoDB database with mocked Razorpay, Cloudinary, and SMTP transports:
 
 ```bash
 cd backend
 npm test
 ```
 
-Current suites (43 tests total):
-- `authAndPublicSearch.audit.test.js` — JWT `401` handling, password reset email URL fallback, case-insensitive/regex-safe search, `/admin/my-events` RBAC
-- `booking.expiryScheduler.test.js` — automatic expiry sweeps, capacity release, cancel/expiry/payment races
-- `cloudinary.upload.test.js` — avatar/banner/gallery uploads, MIME & magic-byte validation, 10-image limit, partial-failure rollback, deletion cleanup
-- `payment.orderAndVerify.test.js` — order reuse, concurrent order protection, signature/amount checks, late/duplicate captures
-- `payment.refund.test.js` — full/partial refunds, duplicate-refund blocking, refund webhook lifecycle
-- `payment.webhook.test.js` — HMAC verification, deduplication, retries, stale-lock recovery
-- `ticket.qr.test.js` — idempotent ticket generation, RBAC, QR rendering, concurrent double-scan prevention, full-refund invalidation
+| Suite | Tests | Coverage |
+| --- | :---: | --- |
+| `authAndPublicSearch.audit.test.js` | 3 | JWT `401` handling, password reset URL fallback, case-insensitive/regex-safe search, `/admin/my-events` RBAC |
+| `booking.expiryScheduler.test.js` | 6 | Automatic expiry sweeps, capacity release, cancel/expiry/payment races |
+| `cloudinary.upload.test.js` | 5 | Avatar/banner/gallery uploads, MIME & magic-byte validation, 10-image cap, rollback, cleanup |
+| `payment.orderAndVerify.test.js` | 10 | Order reuse, concurrent order guard, signature/amount checks, late/duplicate captures |
+| `payment.refund.test.js` | 5 | Full/partial refunds, duplicate-refund blocking, refund webhook lifecycle |
+| `payment.webhook.test.js` | 8 | HMAC verification, deduplication, retries, stale-lock recovery |
+| `ticket.qr.test.js` | 6 | Idempotent ticket minting, RBAC, QR rendering, concurrent double-scan guard, full-refund invalidation |
 
 ---
 
-## Reliability & Security Notes
+## Security & Reliability
 
-- **Monetary precision:** All ticket prices, booking totals, payment amounts, and refunds are stored and validated as integer **paise** (`₹500 = 50000`).
-- **Concurrency safety:** Seat reservations, cancellations, expirations, payment confirmations, and ticket check-ins run inside MongoDB ACID transactions with conditional updates.
-- **Webhook verification:** Raw request body is preserved before `express.json()` and checked with HMAC-SHA256 + `crypto.timingSafeEqual`.
-- **Upload security:** Multer buffers are checked against both MIME allowlists and actual JPEG/PNG/WebP magic bytes before uploading to Cloudinary.
-- **Ticket security:** Raw 64-hex QR tokens are never stored in plaintext — only a SHA-256 hash (`ticketTokenHash`) for verification and an AES-256-GCM encrypted payload (`encryptedToken`) for on-demand QR rendering, both marked `select: false`.
+- **Integer Paise Pricing:** All prices, booking totals, payments, and refunds are stored and validated as integer **paise** (`₹500 = 50000`) to avoid floating-point errors.
+- **ACID Concurrency Guards:** Seat reservations, cancellations, expirations, payment confirmations, and QR gate check-ins execute inside MongoDB transactions with conditional updates.
+- **Webhook Integrity:** Raw request bodies are preserved before `express.json()` and verified via HMAC-SHA256 + `crypto.timingSafeEqual`.
+- **Upload Hardening:** Multer memory buffers are checked against both MIME allowlists and actual JPEG/PNG/WebP magic-byte signatures before streaming to Cloudinary.
+- **Encrypted QR Passes:** Raw 64-hex tokens are never stored in plaintext — only a SHA-256 hash (`ticketTokenHash`) for lookup and an AES-256-GCM ciphertext (`encryptedToken`) for on-demand QR rendering, both hidden via `select: false`.
+- **Express 5 Safety:** Query and route param Zod validation write to `req.validatedQuery` / `req.validatedParams` without mutating Express 5's read-only `req.query` getter.
