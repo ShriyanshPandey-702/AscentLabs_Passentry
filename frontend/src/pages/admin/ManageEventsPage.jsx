@@ -29,6 +29,20 @@ import EmptyState from "../../components/ui/EmptyState.jsx";
 import ErrorState from "../../components/ui/ErrorState.jsx";
 import { PageSkeleton } from "../../components/ui/Skeleton.jsx";
 
+function ActionTooltip({ label, children }) {
+  return (
+    <span className="relative inline-flex group/tip">
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-[#1D1D1F] text-white text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover/tip:opacity-100 group-hover/tip:translate-y-0 transition-all duration-150 z-30 shadow-md"
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
 const STATUS_TABS = ["all", "published", "draft", "completed", "cancelled"];
 
 export default function ManageEventsPage() {
@@ -264,65 +278,81 @@ export default function ManageEventsPage() {
                     </span>
 
                     <div className="flex items-center gap-1">
-                      <Link to={`/admin/bookings?eventId=${ev._id}`}>
-                        <Button size="sm" variant="ghost" aria-label="View event bookings" title="Event bookings">
-                          <Ticket className="h-3.5 w-3.5 text-[#6E6E73]" />
-                        </Button>
-                      </Link>
+                      <ActionTooltip label="Bookings">
+                        <Link to={`/admin/bookings?eventId=${ev._id}`}>
+                          <Button size="sm" variant="ghost" aria-label="View event bookings" title="Bookings">
+                            <Ticket className="h-3.5 w-3.5 text-[#6E6E73]" />
+                          </Button>
+                        </Link>
+                      </ActionTooltip>
                       {ev.status === "draft" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => runAction(ev._id, () => eventService.publishEvent(ev._id))}
-                        >
-                          <CheckCircle className="h-3.5 w-3.5 text-[#00802B]" />
-                          Publish
-                        </Button>
+                        <ActionTooltip label="Publish">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => runAction(ev._id, () => eventService.publishEvent(ev._id))}
+                            title="Publish"
+                          >
+                            <CheckCircle className="h-3.5 w-3.5 text-[#00802B]" />
+                            Publish
+                          </Button>
+                        </ActionTooltip>
                       )}
                       {ev.status === "published" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => runAction(ev._id, () => eventService.completeEvent(ev._id))}
-                        >
-                          <Flag className="h-3.5 w-3.5 text-[#0071E3]" />
-                          Complete
-                        </Button>
+                        <ActionTooltip label="Complete">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => runAction(ev._id, () => eventService.completeEvent(ev._id))}
+                            title="Complete"
+                          >
+                            <Flag className="h-3.5 w-3.5 text-[#0071E3]" />
+                            Complete
+                          </Button>
+                        </ActionTooltip>
                       )}
                       {["draft", "published"].includes(ev.status) && (
                         <>
-                          <Link to={`/admin/events/${ev._id}/edit`}>
-                            <Button size="sm" variant="ghost" aria-label="Edit event">
-                              <Pencil className="h-3.5 w-3.5" />
+                          <ActionTooltip label="Edit">
+                            <Link to={`/admin/events/${ev._id}/edit`}>
+                              <Button size="sm" variant="ghost" aria-label="Edit event" title="Edit">
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            </Link>
+                          </ActionTooltip>
+                          <ActionTooltip label="Cancel">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() =>
+                                runAction(ev._id, () => eventService.cancelEvent(ev._id), `Cancel "${ev.title}"?`)
+                              }
+                              aria-label="Cancel event"
+                              title="Cancel"
+                            >
+                              <XCircle className="h-3.5 w-3.5 text-[#B25000]" />
                             </Button>
-                          </Link>
+                          </ActionTooltip>
+                        </>
+                      )}
+                      {ev.bookedCount === 0 && (
+                        <ActionTooltip label="Delete">
                           <Button
                             size="sm"
                             variant="ghost"
                             disabled={busy}
                             onClick={() =>
-                              runAction(ev._id, () => eventService.cancelEvent(ev._id), `Cancel "${ev.title}"?`)
+                              runAction(ev._id, () => eventService.deleteEvent(ev._id), `Permanently delete "${ev.title}"?`)
                             }
-                            aria-label="Cancel event"
+                            aria-label="Delete event"
+                            title="Delete"
                           >
-                            <XCircle className="h-3.5 w-3.5 text-[#B25000]" />
+                            <Trash2 className="h-3.5 w-3.5 text-[#D70015]" />
                           </Button>
-                        </>
-                      )}
-                      {ev.bookedCount === 0 && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() =>
-                            runAction(ev._id, () => eventService.deleteEvent(ev._id), `Permanently delete "${ev.title}"?`)
-                          }
-                          aria-label="Delete event"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-[#D70015]" />
-                        </Button>
+                        </ActionTooltip>
                       )}
                     </div>
                   </div>
@@ -367,65 +397,81 @@ export default function ManageEventsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                          <Link to={`/admin/bookings?eventId=${ev._id}`}>
-                            <Button size="sm" variant="ghost" aria-label="View event bookings" title="Event bookings">
-                              <Ticket className="h-3.5 w-3.5 text-[#6E6E73]" />
-                            </Button>
-                          </Link>
+                          <ActionTooltip label="Bookings">
+                            <Link to={`/admin/bookings?eventId=${ev._id}`}>
+                              <Button size="sm" variant="ghost" aria-label="View event bookings" title="Bookings">
+                                <Ticket className="h-3.5 w-3.5 text-[#6E6E73]" />
+                              </Button>
+                            </Link>
+                          </ActionTooltip>
                           {ev.status === "draft" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => runAction(ev._id, () => eventService.publishEvent(ev._id))}
-                            >
-                              <CheckCircle className="h-3.5 w-3.5 text-[#00802B]" />
-                              Publish
-                            </Button>
+                            <ActionTooltip label="Publish">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => runAction(ev._id, () => eventService.publishEvent(ev._id))}
+                                title="Publish"
+                              >
+                                <CheckCircle className="h-3.5 w-3.5 text-[#00802B]" />
+                                Publish
+                              </Button>
+                            </ActionTooltip>
                           )}
                           {ev.status === "published" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => runAction(ev._id, () => eventService.completeEvent(ev._id))}
-                            >
-                              <Flag className="h-3.5 w-3.5 text-[#0071E3]" />
-                              Complete
-                            </Button>
+                            <ActionTooltip label="Complete">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => runAction(ev._id, () => eventService.completeEvent(ev._id))}
+                                title="Complete"
+                              >
+                                <Flag className="h-3.5 w-3.5 text-[#0071E3]" />
+                                Complete
+                              </Button>
+                            </ActionTooltip>
                           )}
                           {["draft", "published"].includes(ev.status) && (
                             <>
-                              <Link to={`/admin/events/${ev._id}/edit`}>
-                                <Button size="sm" variant="ghost" aria-label="Edit event">
-                                  <Pencil className="h-3.5 w-3.5" />
+                              <ActionTooltip label="Edit">
+                                <Link to={`/admin/events/${ev._id}/edit`}>
+                                  <Button size="sm" variant="ghost" aria-label="Edit event" title="Edit">
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                </Link>
+                              </ActionTooltip>
+                              <ActionTooltip label="Cancel">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    runAction(ev._id, () => eventService.cancelEvent(ev._id), `Cancel "${ev.title}"?`)
+                                  }
+                                  aria-label="Cancel event"
+                                  title="Cancel"
+                                >
+                                  <XCircle className="h-3.5 w-3.5 text-[#B25000]" />
                                 </Button>
-                              </Link>
+                              </ActionTooltip>
+                            </>
+                          )}
+                          {ev.bookedCount === 0 && (
+                            <ActionTooltip label="Delete">
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 disabled={busy}
                                 onClick={() =>
-                                  runAction(ev._id, () => eventService.cancelEvent(ev._id), `Cancel "${ev.title}"?`)
+                                  runAction(ev._id, () => eventService.deleteEvent(ev._id), `Permanently delete "${ev.title}"?`)
                                 }
-                                aria-label="Cancel event"
+                                aria-label="Delete event"
+                                title="Delete"
                               >
-                                <XCircle className="h-3.5 w-3.5 text-[#B25000]" />
+                                <Trash2 className="h-3.5 w-3.5 text-[#D70015]" />
                               </Button>
-                            </>
-                          )}
-                          {ev.bookedCount === 0 && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={busy}
-                              onClick={() =>
-                                runAction(ev._id, () => eventService.deleteEvent(ev._id), `Permanently delete "${ev.title}"?`)
-                              }
-                              aria-label="Delete event"
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-[#D70015]" />
-                            </Button>
+                            </ActionTooltip>
                           )}
                         </div>
                       </td>
